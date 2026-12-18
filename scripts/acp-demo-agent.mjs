@@ -13,6 +13,15 @@ import readline from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
+// Bound the test process even if the harness unwinds during the handshake,
+// before the child has been registered as a live session.
+if (process.env.NOOKMOOR_TEST_WATCHDOG === '1') {
+  setTimeout(() => {
+    console.error('ACP test fixture exceeded its 45-second lifetime');
+    process.exit(1);
+  }, 45_000).unref();
+}
+
 const PROTOCOL_VERSION = 1;
 
 /** @type {Map<string, any>} */

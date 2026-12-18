@@ -10,10 +10,9 @@ export function nowIso(): string {
 }
 
 export function newId(prefix = ''): string {
-  const raw =
-    typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const raw = typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
   return prefix ? `${prefix}_${raw}` : raw;
 }
 

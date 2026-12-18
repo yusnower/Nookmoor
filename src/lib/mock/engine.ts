@@ -1291,7 +1291,7 @@ class MockEngine implements Bridge {
         live.finishedAt = nowIso();
         live.updatedAt = live.finishedAt;
         live.agentName = profile.name;
-        live.sessionId = live.sessionId ?? `preview-${taskId}`;
+        live.sessionId ??= newId('preview');
         live.messages.push({
           id: newId('msg'),
           role: 'assistant',

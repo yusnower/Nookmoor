@@ -31,7 +31,7 @@ fn test_agent_profile(agent_path: &Path) -> AgentProfile {
         description: "test fixture".into(),
         command: "node".into(),
         args: vec![agent_path.to_string_lossy().to_string()],
-        env: vec![],
+        env: vec![EnvVar { key: "NOOKMOOR_TEST_WATCHDOG".into(), value: "1".into() }],
         proxy: String::new(),
         accent: "lime".into(),
         enabled: true,
@@ -77,6 +77,7 @@ fn test_data(project_dir: &PathBuf, profile: AgentProfile) -> AppData {
 }
 
 struct TestHarness {
+    base: PathBuf,
     app: tauri::App<tauri::test::MockRuntime>,
     data_dir: PathBuf,
     project_dir: PathBuf,
@@ -110,12 +111,34 @@ impl TestHarness {
             }
         });
 
-        let _ = base;
-        Self { app, data_dir, project_dir, agent_path, events }
+        Self { base, app, data_dir, project_dir, agent_path, events }
     }
 
     fn manager(&self) -> AcpManager {
         self.app.state::<AppState>().acp.clone()
+    }
+
+    async fn run_turn(&self, request: TurnRequest) {
+        let target = request.target.key();
+        let manager = self.manager();
+        let turn = manager.run_turn(self.app.handle().clone(), request);
+        tokio::time::timeout(Duration::from_secs(20), turn)
+            .await
+            .unwrap_or_else(|_| panic!("fixture turn timed out for {target}"));
+    }
+
+    // Reusable sessions keep Node alive between turns. Windows reads child pipes
+    // on Tokio's blocking pool, which runtime shutdown must join. Reap all
+    // children before the per-test runtime starts shutting down.
+    async fn shutdown(&self) {
+        let manager = self.manager();
+        let targets: Vec<_> = manager.sessions.lock().unwrap().values()
+            .map(|session| session.target.clone()).collect();
+        for target in targets {
+            tokio::time::timeout(Duration::from_secs(5), manager.drop_session(&target))
+                .await
+                .unwrap_or_else(|_| panic!("fixture shutdown timed out for {}", target.key()));
+        }
     }
 
     fn task_request(&self, task_id: &str, prompt: &str) -> TurnRequest {
@@ -224,6 +247,43 @@ impl TestHarness {
         }
         None
     }
+}
+
+impl Drop for TestHarness {
+    fn drop(&mut self) {
+        // Assertions can unwind before shutdown(). The stdout reader holds the live
+        // session, so kill_on_drop alone cannot close its pipes. Never await here.
+        let manager = self.manager();
+        if let Ok(sessions) = manager.sessions.try_lock() {
+            for session in sessions.values() {
+                let Ok(slot) = session.live.try_lock() else { continue };
+                let Some(live) = slot.as_ref() else { continue };
+                let Ok(mut child) = live.child.try_lock() else { continue };
+                let _ = child.start_kill();
+            }
+        }
+        let _ = std::fs::remove_dir_all(&self.base);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fixture_drop_terminates_a_session_even_with_live_readers() {
+    let harness = TestHarness::new();
+    let request = harness.bot_chat_request("bot_forge", "你好");
+    let key = request.target.key();
+    harness.run_turn(request).await;
+    let manager = harness.manager();
+    let session = manager.sessions.lock().unwrap()[&key].clone();
+    let live = session.live.lock().unwrap().clone().expect("open fixture session");
+    assert!(live.child.lock().await.id().is_some());
+
+    // Model an early return, keeping the same references as a running pipe reader.
+    drop(harness);
+    let mut child = live.child.lock().await;
+    tokio::time::timeout(Duration::from_secs(5), child.wait())
+        .await
+        .expect("fixture survived harness drop")
+        .expect("wait for fixture process");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -397,7 +457,7 @@ async fn demo_agent_task_flow_auto_approves_permission_and_config() {
         });
     }
     let req2 = harness.task_request("task_1", prompt2);
-    manager.run_turn(harness.app.handle().clone(), req2).await;
+    harness.run_turn(req2).await;
     {
         let data = harness.app.state::<AppState>().data.lock().unwrap().clone();
         let task = data.tasks.iter().find(|t| t.id == "task_1").unwrap();
@@ -449,7 +509,7 @@ async fn demo_agent_task_flow_auto_approves_permission_and_config() {
         });
     }
     let req3 = harness.task_request("task_1", prompt3);
-    manager.run_turn(harness.app.handle().clone(), req3).await;
+    harness.run_turn(req3).await;
     {
         let data = harness.app.state::<AppState>().data.lock().unwrap().clone();
         let task = data.tasks.iter().find(|t| t.id == "task_1").unwrap();
@@ -462,18 +522,16 @@ async fn demo_agent_task_flow_auto_approves_permission_and_config() {
         assert_eq!(task.messages.len(), 6);
     }
 
-    // Clean up temp directory.
     drop(data);
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn demo_agent_bot_chat_follow_up_omits_frame() {
     let harness = TestHarness::new();
-    let manager = harness.manager();
 
     let first = harness.bot_chat_request("bot_forge", "这个项目的结构是什么？");
-    manager.run_turn(harness.app.handle().clone(), first).await;
+    harness.run_turn(first).await;
     {
         let data = harness.app.state::<AppState>().data.lock().unwrap().clone();
         let thread = data.bot_chats.get("bot_forge").expect("bot chat thread");
@@ -487,7 +545,7 @@ async fn demo_agent_bot_chat_follow_up_omits_frame() {
     }
 
     let follow_up = harness.bot_chat_request("bot_forge", "再看看这个项目的目录结构");
-    manager.run_turn(harness.app.handle().clone(), follow_up).await;
+    harness.run_turn(follow_up).await;
     {
         let data = harness.app.state::<AppState>().data.lock().unwrap().clone();
         let thread = data.bot_chats.get("bot_forge").expect("bot chat thread");
@@ -505,7 +563,7 @@ async fn demo_agent_bot_chat_follow_up_omits_frame() {
         );
     }
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -572,13 +630,12 @@ async fn complete_task_stops_active_run_and_keeps_manual_completion() {
     assert_eq!(finished["stopReason"], "cancelled");
     assert!(!events.iter().any(|e| e["type"] == "permission_request"));
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn complete_task_suppresses_a_queued_turn_before_it_starts() {
     let harness = TestHarness::new();
-    let manager = harness.manager();
     let prompt = "梳理项目资料";
     harness.push_task("task_queued_manual", prompt);
 
@@ -595,7 +652,7 @@ async fn complete_task_suppresses_a_queued_turn_before_it_starts() {
     assert_eq!(task.messages.len(), 2);
 
     harness.events.lock().unwrap().clear();
-    manager.run_turn(handle, harness.task_request("task_queued_manual", prompt)).await;
+    harness.run_turn(harness.task_request("task_queued_manual", prompt)).await;
     assert!(
         harness.events.lock().unwrap().is_empty(),
         "a turn that has not started must be skipped after manual completion"
@@ -604,7 +661,7 @@ async fn complete_task_suppresses_a_queued_turn_before_it_starts() {
     let task = data.tasks.iter().find(|t| t.id == "task_queued_manual").unwrap();
     assert_eq!(task.messages.len(), 2);
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -652,7 +709,7 @@ async fn config_overrides_apply_before_first_prompt() {
     let profile = data.profiles.iter().find(|p| p.id == TEST_AGENT_PROFILE_ID).unwrap();
     assert!(profile.cached_meta.as_ref().unwrap().config_options.is_some());
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -730,7 +787,7 @@ async fn global_chat_streams_and_keeps_permission_history() {
     assert!(assistant.model_name.is_some());
     assert!(conv.meta.as_ref().unwrap().config_options.is_some());
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -757,7 +814,7 @@ async fn quota_status_fetches_pools_and_refreshes_profile_cache() {
     drop(data);
     let _ = &handle;
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -832,7 +889,7 @@ async fn cancel_conversation_while_waiting_for_permission() {
         assert_eq!(perms[0].decision.as_ref().unwrap()["cancelled"], true);
     }
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 /* --------------------------- local real-agent smoke -------------------------- */
@@ -1296,7 +1353,7 @@ async fn follow_up_while_running_steers_active_turn() {
     assert!(assistants[0].content.contains("收到追加：再补充一下：注意暗色模式"));
     assert!(assistants[0].content.contains("已完成任务"));
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1360,7 +1417,7 @@ async fn follow_up_while_running_queues_when_agent_does_not_support_steering() {
     assert_eq!(assistants.len(), 2, "queued follow-up runs as its own automatic turn");
     assert!(assistants[1].content.contains("补充加载状态"));
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[test]
@@ -1428,7 +1485,7 @@ async fn profile_concurrency_limit_queues_excess_turns() {
         assert_eq!(task.status, "review");
     }
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[test]
@@ -1456,7 +1513,7 @@ async fn task_title_is_generated_with_agent() {
     .await
     .expect("generated title");
     assert_eq!(title, "修复移动端登录页问题");
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1512,18 +1569,17 @@ async fn child_agents_are_tracked_emitted_and_persisted() {
     let assistant = task.messages.last().unwrap();
     assert_eq!(assistant.subagents.as_ref().map(Vec::len), Some(4));
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn finished_task_awaits_user_review_and_confirmation() {
     let harness = TestHarness::new();
-    let manager = harness.manager();
     let handle = harness.app.handle().clone();
     let prompt = "梳理用户访谈里的核心痛点";
     harness.push_task("task_review", prompt);
     let req = harness.task_request("task_review", prompt);
-    manager.run_turn(handle.clone(), req).await;
+    harness.run_turn(req).await;
 
     let state = harness.app.state::<AppState>();
     let data = state.data.lock().unwrap().clone();
@@ -1540,7 +1596,7 @@ async fn finished_task_awaits_user_review_and_confirmation() {
     assert_eq!(task.stop_reason.as_deref(), Some("manual"));
     assert!(task.result.contains("访谈"), "result should be preserved on review confirmation");
     assert_eq!(task.messages.len(), message_count, "review confirmation must not duplicate assistant output");
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1611,5 +1667,5 @@ async fn cancel_queued_task_settles_immediately_without_starting_turn() {
     let task2 = data.tasks.iter().find(|t| t.id == "task_slot_2").unwrap();
     assert_eq!(task2.status, "cancelled");
 
-    let _ = std::fs::remove_dir_all(&harness.data_dir);
+    harness.shutdown().await;
 }

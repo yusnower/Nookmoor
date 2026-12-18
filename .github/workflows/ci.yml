@@ -75,6 +75,8 @@ jobs:
   rust:
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # Hard cap so a hung build or test cannot keep the job alive indefinitely.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -123,10 +125,27 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
 
+      # Compile the test binary first with its own budget, so cold build time
+      # is never charged to the test-execution timeout below.
+      - name: Compile Rust tests
+        working-directory: src-tauri
+        timeout-minutes: 45
+        run: cargo test --locked --lib --no-run
+
       # Only the fixture-based Rust unit/integration tests run here, on all
       # three desktop platforms. Real-agent smoke tests (`real_*`) are
       # `#[ignore]`d and need local CLI logins/network, so CI never invokes
       # them or requires credentials.
-      - name: Tests
+      - name: Run Rust tests (Unix)
+        if: runner.os != 'Windows'
         working-directory: src-tauri
+        timeout-minutes: 10
         run: cargo test --locked --lib
+
+      # Run Windows tests single-threaded so a hang points at one test name and
+      # the step fails shortly after the 5-minute cap instead of running long.
+      - name: Run Rust tests (Windows, single-threaded)
+        if: runner.os == 'Windows'
+        working-directory: src-tauri
+        timeout-minutes: 5
+        run: cargo test --locked --lib -- --test-threads=1

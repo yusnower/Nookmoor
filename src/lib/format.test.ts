@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   formatDuration,
   formatFileSize,
   formatTokens,
   makeTitle,
+  newId,
   projectNameFromPath,
   shortenPath,
   stripMarkdown,
@@ -11,6 +12,17 @@ import {
 } from './format';
 
 describe('format helpers', () => {
+  it('uses Web Crypto for IDs even when randomUUID is unavailable', () => {
+    const getRandomValues = vi.fn(crypto.getRandomValues.bind(crypto));
+    vi.stubGlobal('crypto', { getRandomValues });
+    try {
+      expect(newId('preview')).toMatch(/^preview_[a-f0-9]{32}$/);
+      expect(getRandomValues).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('derives readable project names from unix and windows paths', () => {
     expect(projectNameFromPath('~/Nookmoor/atlas-research')).toBe('atlas-research');
     expect(projectNameFromPath('/Users/demo/Nookmoor/aurora-web/')).toBe('aurora-web');
