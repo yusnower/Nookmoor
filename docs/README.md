@@ -88,7 +88,7 @@ Bot 页面顶部用分段开关在两种工作方式间切换：
 - 支持 **测试连接**：真实启动进程并完成 ACP `initialize` 握手，展示 Agent 名称、版本、协议版本、能力与握手耗时；失败时同时展示 stderr 摘要，便于排查命令、参数或代理问题。
 - 内置预设：OpenCode、Codex、Claude Code、Gemini CLI、Kimi Code、MiniMax Code、反重力（Antigravity）、Qwen Code、Goose，也支持任意自定义 ACP 代理。首次启动默认配置 OpenCode / Codex / Claude Code / Gemini CLI / Kimi Code / MiniMax Code / 反重力；旧数据升级时一次性补齐新增的三个默认模型（通过 `profilesRevision` 迁移，不重复添加）。
 - **不再内置任何测试模型**：初始模型与历史数据中遗留的测试模型会在启动时自动移除，并迁移到真实 ACP 代理；旧版 Codex/Claude 适配器包名也会自动升级。
-- **Codex 使用内置 ACP 适配器**：Nookmoor 直接内置 `@agentclientprotocol/codex-acp@2.16.1` 单文件 bundle，启动时释放到应用数据目录并直接用 `node` 运行，同时设置 `CODEX_PATH` 指向本机 `codex` CLI；运行时不再依赖 `npx` / npm registry。模型配置中的网络代理仍会注入适配器进程。
+- **Codex 使用内置 ACP 适配器**：Nookmoor 内置基于 `@agentclientprotocol/codex-acp@2.16.1` 的[安全修订版](../src-tauri/vendor/codex-acp/README.md)，启动时核对缓存内容并替换旧文件，再用 `node` 运行，同时设置 `CODEX_PATH` 指向本机 `codex` CLI；运行时不再依赖 `npx` / npm registry。模型配置中的网络代理仍会注入适配器进程。
 
 ![模型与代理设置](screenshots/settings-models.png)
 
@@ -145,7 +145,7 @@ pnpm desktop:build    # 仅 macOS，生成 Nookmoor.app
 
 ```bash
 pnpm typecheck        # TypeScript 类型检查
-pnpm test             # Vitest：格式化、流式事件归并、子 ACP 流、并发上限、任务筛选、用量汇总、种子数据、数据迁移（60 个用例）
+pnpm test             # 内置适配器离线回归与 Vitest 单元测试
 pnpm test:e2e         # Playwright：浏览器预览端到端（13 个场景，使用本机 Chrome）
 cargo test --manifest-path src-tauri/Cargo.toml --lib --locked  # Rust 集成测试使用本地模拟 Agent
 

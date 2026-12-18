@@ -84,13 +84,15 @@ pub fn ensure_codex_adapter(data_dir: &Path) -> Result<PathBuf, String> {
     const BUNDLE: &[u8] = include_bytes!("../vendor/codex-acp/index.js");
     let dir = data_dir.join("agents");
     fs::create_dir_all(&dir).map_err(|e| format!("无法创建内置适配器目录：{e}"))?;
-    let path = dir.join("codex-acp-2.16.1.mjs");
-    let needs_write = match fs::metadata(&path) {
-        Ok(meta) => meta.len() != BUNDLE.len() as u64,
-        Err(_) => true,
-    };
-    if needs_write {
-        fs::write(&path, BUNDLE).map_err(|e| format!("无法写入 Codex ACP 适配器：{e}"))?;
+    const NAME: &str = "codex-acp-2.16.1.mjs";
+    let path = dir.join(NAME);
+    // A local security patch can change bytes without changing the npm version or length.
+    let current = fs::symlink_metadata(&path)
+        .is_ok_and(|meta| meta.is_file() && meta.len() == BUNDLE.len() as u64)
+        && fs::read(&path).is_ok_and(|contents| contents == BUNDLE);
+    if !current {
+        replace_private_file(&dir, NAME, BUNDLE)
+            .map_err(|e| format!("无法写入 Codex ACP 适配器：{e}"))?;
     }
     Ok(path)
 }
@@ -109,15 +111,19 @@ pub fn materialize_demo_agent(data_dir: &Path) -> Result<PathBuf, String> {
 pub fn save_data(data_dir: &Path, data: &AppData) -> Result<(), String> {
     fs::create_dir_all(data_dir).map_err(|e| format!("无法创建数据目录：{e}"))?;
     let json = serde_json::to_string_pretty(data).map_err(|e| format!("无法序列化数据：{e}"))?;
-    let tmp = data_dir.join(format!("{DATA_FILE}.{}.tmp", Uuid::new_v4()));
-    let target = data_dir.join(DATA_FILE);
-    let mut file = private_data_file(&tmp).map_err(|e| format!("无法创建数据文件：{e}"))?;
+    replace_private_file(data_dir, DATA_FILE, json.as_bytes()).map_err(|e| format!("无法保存数据文件：{e}"))
+}
+
+// Publish only complete files. A stale symlink at the final path is replaced, never written through.
+fn replace_private_file(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
-    let result = file.write_all(json.as_bytes());
+    let tmp = dir.join(format!("{name}.{}.tmp", Uuid::new_v4()));
+    let mut file = private_data_file(&tmp)?;
+    let result = file.write_all(bytes);
     drop(file);
-    if let Err(error) = result.and_then(|_| fs::rename(&tmp, &target)) {
+    if let Err(error) = result.and_then(|_| fs::rename(&tmp, dir.join(name))) {
         let _ = fs::remove_file(&tmp);
-        return Err(format!("无法保存数据文件：{error}"));
+        return Err(error);
     }
     Ok(())
 }
@@ -1647,6 +1653,34 @@ mod tests {
         assert_eq!(data.settings.default_model_id.as_deref(), Some("profile_opencode"));
         assert_eq!(data.bots[0].model_id, "profile_opencode");
         assert!(data.profiles.iter().any(|p| p.command == "codex-acp" && p.args.is_empty()));
+    }
+
+    #[test]
+    fn codex_adapter_replaces_same_length_stale_cache() {
+        let dir = std::env::temp_dir().join(format!("nookmoor-adapter-test-{}", Uuid::new_v4()));
+        let path = ensure_codex_adapter(&dir).unwrap();
+        let bundle = include_bytes!("../vendor/codex-acp/index.js");
+        let mut stale = bundle.to_vec();
+        stale[0] ^= 1;
+        fs::write(&path, &stale).unwrap();
+        assert_eq!(ensure_codex_adapter(&dir).unwrap(), path);
+        assert!(fs::read(&path).unwrap() == bundle.as_slice());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn codex_adapter_replaces_symlink_without_writing_to_its_target() {
+        let dir = std::env::temp_dir().join(format!("nookmoor-adapter-test-{}", Uuid::new_v4()));
+        let path = ensure_codex_adapter(&dir).unwrap();
+        let target = dir.join("sentinel");
+        fs::write(&target, b"unchanged").unwrap();
+        fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(&target, &path).unwrap();
+        ensure_codex_adapter(&dir).unwrap();
+        assert!(!path.is_symlink());
+        assert_eq!(fs::read(&target).unwrap(), b"unchanged");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]
