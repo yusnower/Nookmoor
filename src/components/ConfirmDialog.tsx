@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { Modal } from '@mantine/core';
 import { IconAlertTriangle, IconLoader2 } from '@tabler/icons-react';
 import { uiActions, uiStore } from '../lib/uiStore';
 
 export function ConfirmDialog() {
-  const confirm = useStore(uiStore, (s) => s.confirm);
+  const confirm = useSelector(uiStore, (s) => s.confirm);
   const [busy, setBusy] = useState(false);
 
   if (!confirm) return null;

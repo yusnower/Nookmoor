@@ -11,7 +11,7 @@ Nookmoor is a desktop workspace for AI agents that speak the [Agent Client Proto
 
 ## Try the browser preview
 
-Use Node.js 22.12 or later and pnpm 10.13.1. The preview uses sample data and a simulated agent. It runs without Rust, agent CLIs or credentials.
+Use Node.js 22.12+ on the 22.x line, Node.js 24, or Node.js 26+ with pnpm 10.13.1. The preview uses sample data and a simulated agent. It runs without Rust, agent CLIs or credentials.
 
 ```sh
 git clone https://github.com/yusnower/Nookmoor.git

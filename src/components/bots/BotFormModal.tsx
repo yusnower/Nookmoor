@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useNavigate } from '@tanstack/react-router';
 import { Modal, Select } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -43,7 +43,7 @@ interface FormState {
 }
 
 export function BotFormModal() {
-  const botModal = useStore(uiStore, (s) => s.botModal);
+  const botModal = useSelector(uiStore, (s) => s.botModal);
   const { data } = useAppData();
   const setAppData = useSetAppData();
   const navigate = useNavigate();

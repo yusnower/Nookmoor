@@ -1,4 +1,4 @@
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useNavigate } from '@tanstack/react-router';
 import { Menu, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -34,7 +34,7 @@ interface BotHeaderProps {
 export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
   const navigate = useNavigate();
   const setAppData = useSetAppData();
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const [copied, setCopied] = useState(false);
 
   const botTasks = data.tasks.filter((t) => t.botId === bot.id);

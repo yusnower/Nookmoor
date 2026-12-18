@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { Modal, Switch } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -143,7 +143,7 @@ const EMPTY_FORM: ProfileForm = {
 };
 
 export function ModelFormModal() {
-  const modal = useStore(uiStore, (s) => s.profileModal);
+  const modal = useSelector(uiStore, (s) => s.profileModal);
   const { data } = useAppData();
   const setAppData = useSetAppData();
   const editing = !!modal.profile;

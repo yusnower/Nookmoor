@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Menu, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -36,7 +36,7 @@ export function ChatConversationPage() {
   const navigate = useNavigate();
   const { data } = useAppData();
   const setAppData = useSetAppData();
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
 
   const conversation = data?.conversations.find((c) => c.id === conversationId);

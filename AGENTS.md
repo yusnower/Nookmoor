@@ -1,6 +1,6 @@
 # Nookmoor 开发约定
 
-Nookmoor 是一个 Tauri 2 + React 19 + Vite 7 + Mantine 8 + TanStack 的桌面应用：本身不调用大模型，只通过 ACP（Agent Client Protocol，JSON-RPC over stdio）调用本地 Agent 代理。每个 Bot 必须绑定本地项目目录作为长期记忆。
+Nookmoor 是一个 Tauri 2 + React 19 + Vite 8 + Mantine 8 + TanStack 的桌面应用：本身不调用大模型，只通过 ACP（Agent Client Protocol，JSON-RPC over stdio）调用本地 Agent 代理。每个 Bot 必须绑定本地项目目录作为长期记忆。
 
 ## 常用命令
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconShieldCheck, IconSparkles } from '@tabler/icons-react';
 import type { AppData, Bot, Task } from '../../types';
@@ -14,7 +14,7 @@ import { TaskCard, effectiveTaskStatus } from './TaskCard';
 
 export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
   const setAppData = useSetAppData();
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const [filter, setFilter] = useState<TaskFilterKey>('unfinished');
   const profiles = data.profiles.filter((p) => p.enabled);
 

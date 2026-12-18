@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Popover, Tooltip } from '@mantine/core';
 import {
@@ -90,7 +90,7 @@ export function Sidebar({ data }: SidebarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const setAppData = useSetAppData();
   const [quotaOpen, setQuotaOpen] = useState(false);
   const [quotaRefreshing, setQuotaRefreshing] = useState<Record<string, boolean>>({});

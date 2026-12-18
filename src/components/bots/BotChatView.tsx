@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { notifications } from '@mantine/notifications';
 import {
   IconArrowUpRight,
@@ -105,7 +105,7 @@ function suggestionsFor(bot: Bot): Suggestion[] {
 
 export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
   const setAppData = useSetAppData();
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
   const [text, setText] = useState('');
   const profiles = enabledProfiles(data);

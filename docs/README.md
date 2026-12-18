@@ -99,7 +99,7 @@ Bot 页面顶部用分段开关在两种工作方式间切换：
 ## 技术栈
 
 - **桌面壳**：Tauri 2（Rust）
-- **前端**：React 19 + Vite 7 + TypeScript
+- **前端**：React 19 + Vite 8 + TypeScript
 - **UI**：Mantine 8 + Tabler Icons + 自定义设计系统
 - **数据与路由**：TanStack Query（持久化快照）、TanStack Router（Hash 路由）、TanStack Store（流式会话草稿）
 - **ACP 运行时**：Rust + Tokio 子进程、换行分隔 JSON-RPC over stdio
