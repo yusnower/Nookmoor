@@ -1655,53 +1655,61 @@ mod tests {
         assert!(data.profiles.iter().any(|p| p.command == "codex-acp" && p.args.is_empty()));
     }
 
+    fn private_test_dir() -> tempfile::TempDir {
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("nookmoor-store-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(fs::Permissions::from_mode(0o700));
+        }
+        builder.tempdir().expect("create private store test directory")
+    }
+
     #[test]
     fn codex_adapter_replaces_same_length_stale_cache() {
-        let dir = std::env::temp_dir().join(format!("nookmoor-adapter-test-{}", Uuid::new_v4()));
-        let path = ensure_codex_adapter(&dir).unwrap();
+        let dir = private_test_dir();
+        let path = ensure_codex_adapter(dir.path()).unwrap();
         let bundle = include_bytes!("../vendor/codex-acp/index.js");
         let mut stale = bundle.to_vec();
         stale[0] ^= 1;
         fs::write(&path, &stale).unwrap();
-        assert_eq!(ensure_codex_adapter(&dir).unwrap(), path);
+        assert_eq!(ensure_codex_adapter(dir.path()).unwrap(), path);
         assert!(fs::read(&path).unwrap() == bundle.as_slice());
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]
     #[test]
     fn codex_adapter_replaces_symlink_without_writing_to_its_target() {
-        let dir = std::env::temp_dir().join(format!("nookmoor-adapter-test-{}", Uuid::new_v4()));
-        let path = ensure_codex_adapter(&dir).unwrap();
-        let target = dir.join("sentinel");
+        let dir = private_test_dir();
+        let path = ensure_codex_adapter(dir.path()).unwrap();
+        let target = dir.path().join("sentinel");
         fs::write(&target, b"unchanged").unwrap();
         fs::remove_file(&path).unwrap();
         std::os::unix::fs::symlink(&target, &path).unwrap();
-        ensure_codex_adapter(&dir).unwrap();
+        ensure_codex_adapter(dir.path()).unwrap();
         assert!(!path.is_symlink());
         assert_eq!(fs::read(&target).unwrap(), b"unchanged");
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[cfg(unix)]
     #[test]
     fn saved_profiles_are_private_on_initial_write_and_replacement() {
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("nookmoor-store-test-{}", Uuid::new_v4()));
+        let dir = private_test_dir();
         let data = data_with(vec![], None);
         for _ in 0..2 {
-            save_data(&dir, &data).unwrap();
-            let perms = fs::metadata(dir.join(DATA_FILE)).unwrap().permissions();
+            save_data(dir.path(), &data).unwrap();
+            let perms = fs::metadata(dir.path().join(DATA_FILE)).unwrap().permissions();
             assert_eq!(perms.mode() & 0o777, 0o600);
         }
-        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn adopts_legacy_hive_data_dir_without_overwriting() {
-        let base = std::env::temp_dir().join(format!("nookmoor-store-test-{}", uuid::Uuid::new_v4()));
-        let legacy = base.join(LEGACY_IDENTIFIER);
-        let new_dir = base.join("dev.nookmoor.desktop");
+        let base = private_test_dir();
+        let legacy = base.path().join(LEGACY_IDENTIFIER);
+        let new_dir = base.path().join("dev.nookmoor.desktop");
         fs::create_dir_all(&legacy).unwrap();
         fs::write(legacy.join(LEGACY_DATA_FILE), "{\"legacy\":true}").unwrap();
 
@@ -1712,6 +1720,5 @@ mod tests {
         fs::write(new_dir.join(DATA_FILE), "{\"current\":true}").unwrap();
         assert!(!adopt_legacy_data_dir(&legacy, &new_dir).unwrap());
         assert_eq!(fs::read_to_string(new_dir.join(DATA_FILE)).unwrap(), "{\"current\":true}");
-        let _ = fs::remove_dir_all(&base);
     }
 }
