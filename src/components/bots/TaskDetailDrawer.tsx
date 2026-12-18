@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useStore } from '@tanstack/react-store';
+import { useSelector } from '@tanstack/react-store';
 import { Drawer } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconX } from '@tabler/icons-react';
@@ -73,7 +73,7 @@ function TaskConversationDrawer({
   data: AppData;
 }) {
   const setAppData = useSetAppData();
-  const drafts = useStore(streamStore, (s) => s.drafts);
+  const drafts = useSelector(streamStore, (s) => s.drafts);
   const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
   const [text, setText] = useState('');
   const [view, setView] = useState<TaskDrawerView>('messages');
@@ -336,7 +336,7 @@ function TaskConversationDrawer({
 }
 
 export function TaskDetailDrawer() {
-  const taskDrawerId = useStore(uiStore, (s) => s.taskDrawerId);
+  const taskDrawerId = useSelector(uiStore, (s) => s.taskDrawerId);
   const { data } = useAppData();
   const task = data?.tasks.find((t) => t.id === taskDrawerId);
   const bot = data?.bots.find((b) => b.id === task?.botId);

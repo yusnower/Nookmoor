@@ -780,7 +780,7 @@ function AboutTab({ data }: { data: AppData }) {
           </div>
           <p>为本地项目而生的 ACP Bot 工作台。每个 Bot 绑定一个项目作为长期记忆，聊天用来查资料、做判断，任务面板把要执行的事变成一张只交付结果的卡片。</p>
           <div className="about-tech">
-            {['Tauri 2', 'React 19', 'Vite 7', 'Mantine 8', 'TanStack', 'ACP'].map((tech) => (
+            {['Tauri 2', 'React 19', 'Vite 8', 'Mantine 8', 'TanStack', 'ACP'].map((tech) => (
               <span key={tech}>{tech}</span>
             ))}
           </div>
