@@ -16,25 +16,25 @@ importers:
         version: 5.3.1
       '@mantine/core':
         specifier: 8.3.18
-        version: 8.3.18(@mantine/hooks@8.3.18(react@19.2.9))(@types/react@19.2.14)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 8.3.18(@mantine/hooks@8.3.18(react@19.3.1))(@types/react@19.3.3)(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@mantine/hooks':
         specifier: 8.3.18
-        version: 8.3.18(react@19.2.9)
+        version: 8.3.18(react@19.3.1)
       '@mantine/notifications':
         specifier: 8.3.18
-        version: 8.3.18(@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.2.9))(@types/react@19.2.14)(react-dom@19.2.9(react@19.2.9))(react@19.2.9))(@mantine/hooks@8.3.18(react@19.2.9))(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 8.3.18(@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.3.1))(@types/react@19.3.3)(react-dom@19.2.9(react@19.3.1))(react@19.3.1))(@mantine/hooks@8.3.18(react@19.3.1))(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: 3.59.0
-        version: 3.59.0(react@19.2.9)
+        version: 3.59.0(react@19.3.1)
       '@tanstack/react-query':
         specifier: 5.108.7
-        version: 5.108.7(@types/react@19.2.14)(react@19.2.9)
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       '@tanstack/react-router':
         specifier: 1.140.5
-        version: 1.140.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 1.140.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@tanstack/react-store':
         specifier: 0.8.1
-        version: 0.8.1(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+        version: 0.8.1(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
@@ -48,14 +48,14 @@ importers:
         specifier: 11.13.0
         version: 11.13.0
       react:
-        specifier: 19.2.9
-        version: 19.2.9
+        specifier: 19.3.1
+        version: 19.3.1
       react-dom:
         specifier: 19.2.9
-        version: 19.2.9(react@19.2.9)
+        version: 19.2.9(react@19.3.1)
       react-markdown:
         specifier: 10.1.0
-        version: 10.1.0(@types/react@19.2.14)(react@19.2.9)
+        version: 10.1.0(@types/react@19.3.3)(react@19.3.1)
       rehype-highlight:
         specifier: 7.0.2
         version: 7.0.2
@@ -73,11 +73,11 @@ importers:
         specifier: ^22.20.8
         version: 22.20.8
       '@types/react':
-        specifier: 19.2.14
-        version: 19.2.14
+        specifier: 19.3.3
+        version: 19.3.3
       '@types/react-dom':
         specifier: 19.2.3
-        version: 19.2.3(@types/react@19.2.14)
+        version: 19.2.3(@types/react@19.3.3)
       '@vitejs/plugin-react':
         specifier: 5.2.0
         version: 5.2.0(vite@7.3.8(@types/node@22.20.8))
@@ -710,8 +710,8 @@ packages:
     peerDependencies:
       '@types/react': ^19.2.0
 
-  '@types/react@19.2.14':
-    resolution: {integrity: sha512-ilcTH/UniCkMdtexkoCN0bI7pMcJDvmQFPvuPvmEaYA/NSfFTAgdUSLAoVjaRJm7+6PvcM+q1zYOwS4wTYMF9w==}
+  '@types/react@19.3.3':
+    resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
 
   '@types/unist@2.0.11':
     resolution: {integrity: sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA==}
@@ -1217,8 +1217,8 @@ packages:
       react: '>=16.6.0'
       react-dom: '>=16.6.0'
 
-  react@19.2.9:
-    resolution: {integrity: sha512-RuLdAokXv3sRmZa2/N8QH0KmTBIgDKC+buRUikGqow31+mGSGidLCX2o4XFq8OV+xBFWfhM9DVgTq1PPHADH4w==}
+  react@19.3.1:
+    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
     engines: {node: '>=0.10.0'}
 
   rehype-highlight@7.0.2:
@@ -1702,18 +1702,18 @@ snapshots:
       '@floating-ui/core': 1.8.0
       '@floating-ui/utils': 0.2.12
 
-  '@floating-ui/react-dom@2.1.9(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@floating-ui/react-dom@2.1.9(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
 
-  '@floating-ui/react@0.27.20(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@floating-ui/react@0.27.20(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react-dom': 2.1.9(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+      '@floating-ui/react-dom': 2.1.9(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@floating-ui/utils': 0.2.12
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.12': {}
@@ -1741,36 +1741,36 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.2.9))(@types/react@19.2.14)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.3.1))(@types/react@19.3.3)(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/react': 0.27.20(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
-      '@mantine/hooks': 8.3.18(react@19.2.9)
+      '@floating-ui/react': 0.27.20(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
+      '@mantine/hooks': 8.3.18(react@19.3.1)
       clsx: 2.1.1
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
-      react-number-format: 5.4.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
-      react-remove-scroll: 2.7.2(@types/react@19.2.14)(react@19.2.9)
-      react-textarea-autosize: 8.5.9(@types/react@19.2.14)(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
+      react-number-format: 5.4.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
+      react-remove-scroll: 2.7.2(@types/react@19.3.3)(react@19.3.1)
+      react-textarea-autosize: 8.5.9(@types/react@19.3.3)(react@19.3.1)
       type-fest: 4.41.0
     transitivePeerDependencies:
       - '@types/react'
 
-  '@mantine/hooks@8.3.18(react@19.2.9)':
+  '@mantine/hooks@8.3.18(react@19.3.1)':
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
 
-  '@mantine/notifications@8.3.18(@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.2.9))(@types/react@19.2.14)(react-dom@19.2.9(react@19.2.9))(react@19.2.9))(@mantine/hooks@8.3.18(react@19.2.9))(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@mantine/notifications@8.3.18(@mantine/core@8.3.18(@mantine/hooks@8.3.18(react@19.3.1))(@types/react@19.3.3)(react-dom@19.2.9(react@19.3.1))(react@19.3.1))(@mantine/hooks@8.3.18(react@19.3.1))(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@mantine/core': 8.3.18(@mantine/hooks@8.3.18(react@19.2.9))(@types/react@19.2.14)(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
-      '@mantine/hooks': 8.3.18(react@19.2.9)
-      '@mantine/store': 8.3.18(react@19.2.9)
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
-      react-transition-group: 4.4.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+      '@mantine/core': 8.3.18(@mantine/hooks@8.3.18(react@19.3.1))(@types/react@19.3.3)(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
+      '@mantine/hooks': 8.3.18(react@19.3.1)
+      '@mantine/store': 8.3.18(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
+      react-transition-group: 4.4.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
 
-  '@mantine/store@8.3.18(react@19.2.9)':
+  '@mantine/store@8.3.18(react@19.3.1)':
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
 
   '@playwright/test@1.66.0':
     dependencies:
@@ -1858,10 +1858,10 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@tabler/icons-react@3.59.0(react@19.2.9)':
+  '@tabler/icons-react@3.59.0(react@19.3.1)':
     dependencies:
       '@tabler/icons': 3.59.0
-      react: 19.2.9
+      react: 19.3.1
 
   '@tabler/icons@3.59.0': {}
 
@@ -1869,30 +1869,30 @@ snapshots:
 
   '@tanstack/query-core@5.108.7': {}
 
-  '@tanstack/react-query@5.108.7(@types/react@19.2.14)(react@19.2.9)':
+  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
       '@tanstack/query-core': 5.108.7
-      react: 19.2.9
+      react: 19.3.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  '@tanstack/react-router@1.140.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@tanstack/react-router@1.140.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/history': 1.140.0
-      '@tanstack/react-store': 0.8.1(react-dom@19.2.9(react@19.2.9))(react@19.2.9)
+      '@tanstack/react-store': 0.8.1(react-dom@19.2.9(react@19.3.1))(react@19.3.1)
       '@tanstack/router-core': 1.140.5
       isbot: 5.2.6
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
       tiny-invariant: 1.3.3
       tiny-warning: 1.0.3
 
-  '@tanstack/react-store@0.8.1(react-dom@19.2.9(react@19.2.9))(react@19.2.9)':
+  '@tanstack/react-store@0.8.1(react-dom@19.2.9(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/store': 0.8.1
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
-      use-sync-external-store: 1.7.0(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
 
   '@tanstack/router-core@1.140.5':
     dependencies:
@@ -2011,11 +2011,11 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  '@types/react-dom@19.2.3(@types/react@19.2.14)':
+  '@types/react-dom@19.2.3(@types/react@19.3.3)':
     dependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  '@types/react@19.2.14':
+  '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
 
@@ -2674,23 +2674,23 @@ snapshots:
 
   property-information@7.2.0: {}
 
-  react-dom@19.2.9(react@19.2.9):
+  react-dom@19.2.9(react@19.3.1):
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
       scheduler: 0.27.0
 
   react-is@16.13.1: {}
 
-  react-markdown@10.1.0(@types/react@19.2.14)(react@19.2.9):
+  react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
       devlop: 1.1.0
       hast-util-to-jsx-runtime: 2.3.7
       html-url-attributes: 3.0.1
       mdast-util-to-hast: 13.2.2
-      react: 19.2.9
+      react: 19.3.1
       remark-parse: 11.0.0
       remark-rehype: 11.1.2
       unified: 11.0.5
@@ -2699,59 +2699,59 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  react-number-format@5.4.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
+  react-number-format@5.4.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1):
     dependencies:
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
 
   react-refresh@0.18.0: {}
 
-  react-remove-scroll-bar@2.3.9(@types/react@19.2.14)(react@19.2.9):
+  react-remove-scroll-bar@2.3.9(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
-      react-style-singleton: 2.2.3(@types/react@19.2.14)(react@19.2.9)
+      react: 19.3.1
+      react-style-singleton: 2.2.3(@types/react@19.3.3)(react@19.3.1)
       tslib: 2.9.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  react-remove-scroll@2.7.2(@types/react@19.2.14)(react@19.2.9):
+  react-remove-scroll@2.7.2(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
-      react-remove-scroll-bar: 2.3.9(@types/react@19.2.14)(react@19.2.9)
-      react-style-singleton: 2.2.3(@types/react@19.2.14)(react@19.2.9)
+      react: 19.3.1
+      react-remove-scroll-bar: 2.3.9(@types/react@19.3.3)(react@19.3.1)
+      react-style-singleton: 2.2.3(@types/react@19.3.3)(react@19.3.1)
       tslib: 2.9.1
-      use-callback-ref: 1.3.3(@types/react@19.2.14)(react@19.2.9)
-      use-sidecar: 1.1.3(@types/react@19.2.14)(react@19.2.9)
+      use-callback-ref: 1.3.3(@types/react@19.3.3)(react@19.3.1)
+      use-sidecar: 1.1.3(@types/react@19.3.3)(react@19.3.1)
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  react-style-singleton@2.2.3(@types/react@19.2.14)(react@19.2.9):
+  react-style-singleton@2.2.3(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       get-nonce: 1.0.1
-      react: 19.2.9
+      react: 19.3.1
       tslib: 2.9.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  react-textarea-autosize@8.5.9(@types/react@19.2.14)(react@19.2.9):
+  react-textarea-autosize@8.5.9(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       '@babel/runtime': 7.29.20
-      react: 19.2.9
-      use-composed-ref: 1.4.0(@types/react@19.2.14)(react@19.2.9)
-      use-latest: 1.3.0(@types/react@19.2.14)(react@19.2.9)
+      react: 19.3.1
+      use-composed-ref: 1.4.0(@types/react@19.3.3)(react@19.3.1)
+      use-latest: 1.3.0(@types/react@19.3.3)(react@19.3.1)
     transitivePeerDependencies:
       - '@types/react'
 
-  react-transition-group@4.4.5(react-dom@19.2.9(react@19.2.9))(react@19.2.9):
+  react-transition-group@4.4.5(react-dom@19.2.9(react@19.3.1))(react@19.3.1):
     dependencies:
       '@babel/runtime': 7.29.20
       dom-helpers: 5.2.1
       loose-envify: 1.4.0
       prop-types: 15.8.1
-      react: 19.2.9
-      react-dom: 19.2.9(react@19.2.9)
+      react: 19.3.1
+      react-dom: 19.2.9(react@19.3.1)
 
-  react@19.2.9: {}
+  react@19.3.1: {}
 
   rehype-highlight@7.0.2:
     dependencies:
@@ -2924,43 +2924,43 @@ snapshots:
       escalade: 3.2.0
       picocolors: 1.1.1
 
-  use-callback-ref@1.3.3(@types/react@19.2.14)(react@19.2.9):
+  use-callback-ref@1.3.3(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
       tslib: 2.9.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  use-composed-ref@1.4.0(@types/react@19.2.14)(react@19.2.9):
+  use-composed-ref@1.4.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  use-isomorphic-layout-effect@1.2.1(@types/react@19.2.14)(react@19.2.9):
+  use-isomorphic-layout-effect@1.2.1(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  use-latest@1.3.0(@types/react@19.2.14)(react@19.2.9):
+  use-latest@1.3.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
-      react: 19.2.9
-      use-isomorphic-layout-effect: 1.2.1(@types/react@19.2.14)(react@19.2.9)
+      react: 19.3.1
+      use-isomorphic-layout-effect: 1.2.1(@types/react@19.3.3)(react@19.3.1)
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  use-sidecar@1.1.3(@types/react@19.2.14)(react@19.2.9):
+  use-sidecar@1.1.3(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       detect-node-es: 1.1.0
-      react: 19.2.9
+      react: 19.3.1
       tslib: 2.9.1
     optionalDependencies:
-      '@types/react': 19.2.14
+      '@types/react': 19.3.3
 
-  use-sync-external-store@1.7.0(react@19.2.9):
+  use-sync-external-store@1.7.0(react@19.3.1):
     dependencies:
-      react: 19.2.9
+      react: 19.3.1
 
   vfile-message@4.0.4:
     dependencies:
