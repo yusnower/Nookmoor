@@ -1,0 +1,99 @@
+name: 缺陷报告
+description: 报告 Nookmoor 中不符合预期的行为
+title: "[bug] "
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提交问题。请先搜索已有 Issue，避免重复报告。
+        如果问题涉及安全漏洞或凭据泄露，请不要在公开 Issue 中提交，改通过仓库的 Security Advisories 私下报告。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行平台
+      description: 你在哪个平台使用 Nookmoor？
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - 其他或不确定
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Nookmoor 版本
+      description: 在 GitHub Releases / 应用包版本或设置中查看。
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent
+    attributes:
+      label: 相关 ACP 代理
+      description: 问题与哪个 Agent 代理有关？
+      options:
+        - OpenCode
+        - Codex
+        - Claude Code
+        - Gemini CLI
+        - Kimi Code
+        - MiniMax Code
+        - 反重力（Antigravity）
+        - Qwen Code
+        - Goose
+        - 自定义 ACP 代理
+        - 不适用或不确定
+    validations:
+      required: false
+
+  - type: input
+    id: os-version
+    attributes:
+      label: 操作系统版本
+      placeholder: "macOS 15.3"
+    validations:
+      required: false
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 预期行为是什么？实际发生了什么？
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: |
+        1.
+        2.
+        3.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 补充信息与日志
+      description: 截图、脱敏后的错误信息或 ACP 日志。请先隐去 API Key、Token、Cookie、私人路径和项目内容。
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 信息检查
+      options:
+        - label: 本次问题未造成文件或工作丢失。
+        - label: 已隐去私人路径、项目内容、API Key、Token 和其他凭据。
+    validations:
+      required: false

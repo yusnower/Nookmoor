@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  # The version is declared in four places (package.json, Cargo.toml,
+  # tauri.conf.json, Cargo.lock). This job fails the build when they drift apart.
+  version-consistency:
+    name: Version consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare declared versions
+        run: |
+          set -euo pipefail
+          pkg=$(node -p "require('./package.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -1)
+          tauri=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          lock=$(awk '/^name = "nookmoor"$/{found=1} found && /^version = /{gsub(/"/, "", $3); print $3; exit}' src-tauri/Cargo.lock)
+          echo "package.json=$pkg cargo=$cargo tauri=$tauri cargo.lock=$lock"
+          if [ "$pkg" != "$cargo" ] || [ "$pkg" != "$tauri" ] || [ "$pkg" != "$lock" ]; then
+            echo "::error::Version mismatch — package.json=$pkg Cargo.toml=$cargo tauri.conf.json=$tauri Cargo.lock=$lock"
+            exit 1
+          fi
+
+  frontend:
+    name: Frontend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build frontend bundle
+        run: pnpm build
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      # Tauri links against the platform webview; Linux needs these headers.
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            libdbus-1-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            patchelf \
+            pkg-config \
+            build-essential
+
+      # tauri::generate_context! checks that frontendDist (../dist) exists at
+      # compile time, so build the real frontend before compiling Rust.
+      - name: Build frontend assets for Tauri
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # Only the fixture-based Rust unit/integration tests run here, on all
+      # three desktop platforms. Real-agent smoke tests (`real_*`) are
+      # `#[ignore]`d and need local CLI logins/network, so CI never invokes
+      # them or requires credentials.
+      - name: Tests
+        working-directory: src-tauri
+        run: cargo test --locked --lib

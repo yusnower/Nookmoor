@@ -1,0 +1,240 @@
+name: Release builds
+
+# Explicitly pushed version tags only (vX.Y.Z or vX.Y.Z-prerelease). Branch
+# pushes never trigger this workflow. Non-version tags are rejected by the
+# `tag` job and do not build or publish anything.
+#
+# No private signing credentials are required: macOS builds use an ad-hoc
+# signature (not Developer ID-signed and not notarized), and Windows/Linux
+# installers are unsigned. The `publish` job creates/updates the GitHub Release
+# only after security scans and all platform builds succeed.
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      is_version: ${{ steps.check.outputs.is_version }}
+    steps:
+      - name: Check tag format
+        id: check
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo '::error::Release workflow must run from a tag ref.'
+            exit 1
+          fi
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+            echo "is_version=true" >> "$GITHUB_OUTPUT"
+            echo "Version tag: $TAG"
+          else
+            echo "is_version=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tag '$TAG' is not a vX.Y.Z or vX.Y.Z-prerelease version tag; skipping build and release publication."
+          fi
+
+  security:
+    needs: tag
+    if: needs.tag.outputs.is_version == 'true'
+    uses: ./.github/workflows/security.yml
+
+  build:
+    needs: [tag, security]
+    if: needs.tag.outputs.is_version == 'true'
+    name: Package (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-arm64
+            runner: macos-15
+            args: --target aarch64-apple-darwin --bundles dmg
+            rust_targets: aarch64-apple-darwin
+            signing_identity: "-"
+            files: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          - platform: Windows-x64
+            runner: windows-latest
+            args: --bundles nsis --no-sign
+            files: src-tauri/target/release/bundle/nsis/*-setup.exe
+          - platform: Linux-x64
+            runner: ubuntu-22.04
+            args: --bundles appimage,deb
+            files: |
+              src-tauri/target/release/bundle/appimage/*.AppImage
+              src-tauri/target/release/bundle/deb/*.deb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Install Linux build and packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential file libayatana-appindicator3-dev libdbus-1-dev libfuse2 \
+            librsvg2-dev libssl-dev libwebkit2gtk-4.1-dev libxdo-dev \
+            patchelf pkg-config xdg-utils
+
+      - name: Install frontend dependencies
+        timeout-minutes: 6
+        run: pnpm install --frozen-lockfile --config.fetch-timeout=30000 --config.fetch-retries=1
+
+      # No private signing credentials are referenced. macOS uses an ad-hoc
+      # signature; Windows installers are explicitly unsigned.
+      - name: Build installers
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ matrix.signing_identity }}
+        run: pnpm exec tauri build ${{ matrix.args }}
+
+      - name: Verify the macOS disk image and app signatures
+        if: runner.os == 'macOS'
+        shell: bash
+        working-directory: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+        run: |
+          shopt -s nullglob
+          images=(./*.dmg)
+          if [[ "${#images[@]}" != 1 ]]; then
+            echo '::error::Expected exactly one macOS DMG.'
+            exit 1
+          fi
+          dmg="${images[0]}"
+          codesign --force --sign - "$dmg"
+          codesign --verify --strict "$dmg"
+          mount_point=$(mktemp -d)
+          trap 'hdiutil detach "$mount_point" >/dev/null 2>&1 || true; rmdir "$mount_point" 2>/dev/null || true' EXIT
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_point"
+          app="$mount_point/Nookmoor.app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          architectures=$(lipo -archs "$app/Contents/MacOS/nookmoor")
+          if [[ "$architectures" != arm64 ]]; then
+            echo "::error::Expected an arm64 Nookmoor.app, got $architectures."
+            exit 1
+          fi
+          codesign -dv --arch arm64 "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.platform }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    name: Publish GitHub Release
+    needs: [tag, build]
+    if: needs.tag.outputs.is_version == 'true'
+    runs-on: ubuntu-latest
+    # Only this job may create/update the GitHub Release and upload assets.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: installer-*
+          path: packages
+
+      - name: Publish all installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+            echo "::error::Refusing to publish non-version tag: $TAG"
+            exit 1
+          fi
+          shopt -s globstar nullglob
+          dmg=(packages/**/*.dmg)
+          exe=(packages/**/*-setup.exe)
+          appimage=(packages/**/*.AppImage)
+          deb=(packages/**/*.deb)
+          if [[ "${#dmg[@]}" -ne 1 || "${#exe[@]}" -ne 1 || "${#appimage[@]}" -ne 1 || "${#deb[@]}" -ne 1 ]]; then
+            echo "::error::Expected one DMG, one NSIS installer, one AppImage and one .deb; got dmg=${#dmg[@]} exe=${#exe[@]} appimage=${#appimage[@]} deb=${#deb[@]}."
+            exit 1
+          fi
+          assets=("${dmg[0]}" "${exe[0]}" "${appimage[0]}" "${deb[0]}")
+
+          # Stable version tags are latest; prerelease version tags stay prereleases.
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            release_flags=(--prerelease=false --latest=true)
+          else
+            release_flags=(--prerelease --latest=false)
+          fi
+
+          release_exists=false
+          release=""
+          if release=$(gh release view "$TAG" --json isDraft,assets); then
+            release_exists=true
+          fi
+
+          # Never rewrite assets that already exist on a public release. Upload
+          # only missing assets, then leave the public release as-is.
+          if [[ "$release_exists" == true ]] && jq -e '.isDraft == false' <<< "$release" >/dev/null; then
+            for asset in "${assets[@]}"; do
+              name="${asset##*/}"
+              if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+                echo "Keeping existing public asset: $name"
+              else
+                gh release upload "$TAG" "$asset"
+              fi
+            done
+            echo "Public release $TAG already exists; existing assets were not rewritten."
+            exit 0
+          fi
+
+          if [[ "$release_exists" == false ]]; then
+            notes_file="docs/releases/$TAG.md"
+            if [[ -f "$notes_file" ]]; then
+              notes_flags=(--notes-file "$notes_file")
+            else
+              notes_flags=(--generate-notes --notes 'macOS ARM64 DMG 使用 ad-hoc 签名，未使用 Developer ID 签名且未经 Apple 公证；Windows x64 安装包未签名；Linux x64 提供 AppImage 与 .deb。')
+            fi
+            gh release create "$TAG" --verify-tag --draft --title "Nookmoor $TAG" "${notes_flags[@]}"
+            release=$(gh release view "$TAG" --json isDraft,assets)
+          fi
+
+          # Draft release (new or from an earlier interrupted run): upload
+          # missing assets without --clobber, then publish it with draft=false.
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              echo "Keeping existing draft asset: $name"
+            else
+              gh release upload "$TAG" "$asset"
+              release=$(gh release view "$TAG" --json isDraft,assets)
+            fi
+          done
+          gh release edit "$TAG" --draft=false "${release_flags[@]}"

@@ -1,0 +1,48 @@
+# dependencies
+node_modules
+.pnpm-store
+
+# build output
+dist
+dist-ssr
+*.local
+*.tsbuildinfo
+node_modules/.tmp
+src-tauri/target
+src-tauri/gen
+
+# test artifacts
+test-results
+playwright-report
+blob-report
+
+# editors / OS
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# logs and caches
+*.log
+coverage/
+*.lcov
+.vite/
+.vitest/
+
+# Local profiles, credentials and signing material
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.p8
+*.p12
+*.pfx
+*.key
+*.keychain*
+*.mobileprovision
+nookmoor-data.json*
+hive-data.json*
+*.db
+*.db-shm
+*.db-wal

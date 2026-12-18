@@ -1,0 +1,336 @@
+import { useEffect, useState } from 'react';
+import { useStore } from '@tanstack/react-store';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Popover, Tooltip } from '@mantine/core';
+import {
+  IconChartBar,
+  IconFolder,
+  IconLoader2,
+  IconMessage2,
+  IconPlus,
+  IconSettings,
+  IconSparkles,
+} from '@tabler/icons-react';
+import type { AppData, Bot, Task } from '../../types';
+import { bridge } from '../../lib/bridge';
+import { useSetAppData } from '../../lib/appData';
+import { streamStore, type StreamState } from '../../lib/streamStore';
+import { uiActions } from '../../lib/uiStore';
+import { cn, formatRelativeTime, projectNameFromPath } from '../../lib/format';
+import {
+  formatQuotaAmount,
+  meterPercent,
+  quotaMeterLabel,
+  quotaWindowLabel,
+} from '../../lib/usage';
+import { isQuotaStale } from '../../lib/useQuotaRefresh';
+import { BotAvatar } from '../BotAvatar';
+import { BrandMark } from '../BrandMark';
+
+interface SidebarProps {
+  data: AppData;
+}
+
+function activityForBot(botId: string, tasks: Task[], drafts: StreamState['drafts']): 'running' | 'approval' | null {
+  let running = false;
+  for (const task of tasks) {
+    if (task.botId !== botId) continue;
+    const draft = drafts[`task:${task.id}`];
+    if (draft?.running) {
+      if (draft.permission) return 'approval';
+      running = true;
+      continue;
+    }
+    if (task.status === 'waiting_approval') return 'approval';
+    if (task.status === 'running' || task.status === 'queued') running = true;
+  }
+  const chatDraft = drafts[`bot_chat:${botId}`];
+  if (chatDraft?.running) {
+    if (chatDraft.permission) return 'approval';
+    running = true;
+  }
+  return running ? 'running' : null;
+}
+
+function BotNavItem({ bot, active, tab, tasks, drafts }: {
+  bot: Bot;
+  active: boolean;
+  tab: 'chat' | 'tasks';
+  tasks: Task[];
+  drafts: StreamState['drafts'];
+}) {
+  const activity = activityForBot(bot.id, tasks, drafts);
+  const waitApproval = activity === 'approval';
+  return (
+    <Link
+      to="/bots/$botId"
+      params={{ botId: bot.id }}
+      search={{ tab: active ? tab : 'chat' }}
+      className={cn('side-bot', active && 'active')}
+      title={`${bot.name} · ${bot.projectPath}`}
+    >
+      <BotAvatar avatar={bot.avatar} accentKey={bot.accent} size={34} activity={activity} />
+      <span className="side-bot-copy">
+        <span className="side-bot-name">{bot.name}</span>
+        <span className="side-bot-sub">
+          <IconFolder size={11} stroke={2} />
+          <span className="truncate">{projectNameFromPath(bot.projectPath)}</span>
+        </span>
+      </span>
+      {waitApproval ? (
+        <span className="side-bot-flag approval">待确认</span>
+      ) : activity === 'running' ? (
+        <span className="side-bot-pulse" aria-label="执行中" />
+      ) : null}
+    </Link>
+  );
+}
+
+export function Sidebar({ data }: SidebarProps) {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchStr = useRouterState({ select: (s) => s.location.searchStr });
+  const drafts = useStore(streamStore, (s) => s.drafts);
+  const setAppData = useSetAppData();
+  const [quotaOpen, setQuotaOpen] = useState(false);
+  const [quotaRefreshing, setQuotaRefreshing] = useState<Record<string, boolean>>({});
+  const currentTab = new URLSearchParams(searchStr).get('tab') === 'tasks' ? 'tasks' : 'chat';
+
+  useEffect(() => {
+    if (!quotaOpen) return;
+    const queue = data.profiles.filter((profile) => isQuotaStale(data.profileQuotas?.[profile.id]));
+    if (queue.length === 0) return;
+    let cancelled = false;
+    const worker = async () => {
+      for (;;) {
+        const profile = queue.shift();
+        if (!profile || cancelled) return;
+        setQuotaRefreshing((prev) => ({ ...prev, [profile.id]: true }));
+        try {
+          const next = await bridge.refreshProfileQuota(profile.id);
+          if (!cancelled) setAppData(next);
+        } catch {
+          // Quota lookups are best-effort; rows fall back to "暂无额度".
+        } finally {
+          if (!cancelled) {
+            setQuotaRefreshing((prev) => {
+              const copy = { ...prev };
+              delete copy[profile.id];
+              return copy;
+            });
+          }
+        }
+      }
+    };
+    void Promise.all([worker(), worker()]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotaOpen]);
+
+  const anyQuotaRefreshing = Object.keys(quotaRefreshing).length > 0;
+
+  const sortedConversations = [...data.conversations].sort(
+    (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  );
+  const settingsActive = pathname.startsWith('/settings');
+  const chatActive = pathname === '/chat';
+  const botsActive = pathname === '/bots';
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-drag" data-tauri-drag-region />
+
+      <div className="sidebar-brand">
+        <Link to="/bots" className="brand-link" aria-label="Nookmoor 首页">
+          <BrandMark size={34} />
+          <span className="brand-word">Nookmoor</span>
+        </Link>
+        <span className="brand-pill">ACP</span>
+      </div>
+
+      <div className="sidebar-scroll">
+        <section className="side-section">
+          <div className="side-section-head">
+            <Link to="/bots" className={cn('side-section-title', botsActive && 'active')}>
+              Bots
+              <span className="side-count">{data.bots.length}</span>
+            </Link>
+            <Tooltip label="新建 Bot" position="right" withArrow={false} offset={8}>
+              <button
+                type="button"
+                className="side-add"
+                aria-label="新建 Bot"
+                data-testid="new-bot-button"
+                onClick={() => uiActions.openBotModal()}
+              >
+                <IconPlus size={15} stroke={2.2} />
+              </button>
+            </Tooltip>
+          </div>
+
+          <div className="side-bot-list">
+            {data.bots.map((bot) => (
+              <BotNavItem
+                key={bot.id}
+                bot={bot}
+                active={pathname === `/bots/${bot.id}`}
+                tab={currentTab}
+                tasks={data.tasks}
+                drafts={drafts}
+              />
+            ))}
+            {data.bots.length === 0 ? (
+              <button type="button" className="side-empty-action" onClick={() => uiActions.openBotModal()}>
+                <IconPlus size={14} /> 创建第一个 Bot
+              </button>
+            ) : null}
+          </div>
+
+        </section>
+
+        <section className="side-section side-chats-section">
+          <div className="side-section-head">
+            <Link to="/chat" className={cn('side-section-title', chatActive && 'active')}>
+              对话
+              <span className="side-count">{data.conversations.length}</span>
+            </Link>
+            <Tooltip label="新对话" position="right" withArrow={false} offset={8}>
+              <button
+                type="button"
+                className="side-add"
+                aria-label="新对话"
+                onClick={() => navigate({ to: '/chat' })}
+              >
+                <IconPlus size={15} stroke={2.2} />
+              </button>
+            </Tooltip>
+          </div>
+
+          <div className="side-chat-list">
+            {sortedConversations.map((conv) => {
+              const active = pathname === `/chat/${conv.id}`;
+              const streaming = !!drafts[`conversation:${conv.id}`]?.running;
+              return (
+                <Link
+                  key={conv.id}
+                  to="/chat/$conversationId"
+                  params={{ conversationId: conv.id }}
+                  className={cn('side-chat', active && 'active')}
+                >
+                  <span className={cn('side-chat-glyph', streaming && 'streaming')}>
+                    {streaming ? <IconSparkles size={14} /> : <IconMessage2 size={14} />}
+                  </span>
+                  <span className="side-chat-title truncate">{conv.title || '新对话'}</span>
+                  {streaming ? (
+                    <span className="side-chat-live" aria-label="生成中" />
+                  ) : (
+                    <span className="side-chat-time">{formatRelativeTime(conv.updatedAt)}</span>
+                  )}
+                </Link>
+              );
+            })}
+            {data.conversations.length === 0 ? (
+              <button type="button" className="side-empty-action" onClick={() => navigate({ to: '/chat' })}>
+                <IconPlus size={14} /> 开始一段新对话
+              </button>
+            ) : null}
+          </div>
+        </section>
+      </div>
+
+      <div className="sidebar-footer">
+        <div className="side-foot-row">
+          <Link to="/settings" search={{ tab: 'models' }} className={cn('side-settings', settingsActive && 'active')}>
+            <IconSettings size={17} stroke={1.8} />
+            <span>设置</span>
+          </Link>
+          <Popover
+            opened={quotaOpen}
+            onChange={setQuotaOpen}
+            position="right-end"
+            offset={10}
+            width={320}
+            shadow="md"
+            withinPortal
+            transitionProps={{ transition: 'pop', duration: 120 }}
+          >
+            <Popover.Target>
+              <button
+                type="button"
+                className={cn('side-quota-btn', quotaOpen && 'active')}
+                onClick={() => setQuotaOpen((open) => !open)}
+                aria-label="查看各 Agent 额度"
+                data-testid="sidebar-quota-button"
+              >
+                {anyQuotaRefreshing ? (
+                  <IconLoader2 size={14} className="spin" />
+                ) : (
+                  <IconChartBar size={14} />
+                )}
+                <span>额度</span>
+              </button>
+            </Popover.Target>
+            <Popover.Dropdown className="side-quota-pop" data-testid="sidebar-quota-popover">
+              <div className="side-quota-list">
+                {data.profiles.map((profile) => {
+                  const quota = data.profileQuotas?.[profile.id];
+                  const pools = (quota?.pools ?? []).filter((pool) => pool.meters.length > 0);
+                  const refreshing = !!quotaRefreshing[profile.id];
+                  const showPoolLabel = pools.length > 1;
+                  return (
+                    <div
+                      key={profile.id}
+                      className="side-quota-row"
+                      data-testid={`sidebar-quota-${profile.id}`}
+                    >
+                      <span className="side-quota-name">{profile.name}</span>
+                      <div className="side-quota-meters">
+                        {pools.length > 0 ? (
+                          pools.map((pool) => (
+                            <div key={pool.poolId} className="side-quota-line">
+                              {showPoolLabel && pool.label ? (
+                                <span className="side-quota-pool">{pool.label}</span>
+                              ) : null}
+                              {pool.meters.map((meter) => {
+                                const percent = meterPercent(meter);
+                                const label =
+                                  percent != null
+                                    ? `${quotaWindowLabel(meter)} ${Math.round(percent)}%`
+                                    : formatQuotaAmount(meter) ?? quotaMeterLabel(meter);
+                                const tone =
+                                  meter.status === 'exceeded' || pool.state === 'exhausted' || (percent ?? 0) >= 100
+                                    ? 'exceeded'
+                                    : meter.status === 'warning' || (percent ?? 0) >= 80
+                                      ? 'warning'
+                                      : 'ok';
+                                return (
+                                  <span
+                                    key={meter.meterId}
+                                    className={cn('side-quota-meter', tone)}
+                                    title={`${quotaMeterLabel(meter)}${percent != null ? ` · 已用 ${Math.round(percent)}%` : ''}`}
+                                  >
+                                    {label}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ))
+                        ) : (
+                          <span className="side-quota-empty">
+                            {refreshing ? '读取中…' : '暂无额度'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Popover.Dropdown>
+          </Popover>
+        </div>
+      </div>
+    </aside>
+  );
+}

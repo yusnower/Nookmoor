@@ -1,0 +1,58 @@
+name: 功能建议
+description: 为 Nookmoor 提出新的功能建议
+title: "[feat] "
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出与项目绑定 Bot、任务会话、通用 ACP 对话、模型/额度或桌面体验相关的功能建议。
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关区域
+      options:
+        - Bot 与项目记忆
+        - 任务面板与任务会话
+        - 通用对话与 Composer
+        - ACP 代理、模型与模型权重
+        - 用量与额度
+        - 界面、主题与快捷键
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景
+      description: 当前使用中遇到了什么不便或限制？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 功能建议
+      description: 希望 Nookmoor 如何解决这个问题？
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 其他方案
+      description: 可以描述已尝试的替代方式或工具。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 功能范围
+      options:
+        - label: 此功能与项目绑定 Bot、任务会话或 ACP 代理交互相关。
+        - label: 此功能不会要求绕过 ACP 权限确认或在公开渠道提交凭据。
+    validations:
+      required: false

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22352B"/>
+      <stop offset="0.52" stop-color="#15231C"/>
+      <stop offset="1" stop-color="#0E1713"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.2" cy="0.08" r="0.78">
+      <stop offset="0" stop-color="#C9F26B" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#C9F26B" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#C9F26B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="warm" cx="0.95" cy="1" r="0.6">
+      <stop offset="0" stop-color="#EE8455" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#EE8455" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nookGlow" cx="0.5" cy="0.48" r="0.42">
+      <stop offset="0" stop-color="#C9F26B" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#C9F26B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="232" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#glow)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#warm)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#nookGlow)"/>
+  <rect x="8" y="8" width="1008" height="1008" rx="226" fill="none" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="6"/>
+
+  <!-- Nookmoor: a small rounded nook / doorway resting on a moor horizon, with a warm light inside -->
+  <path d="M344 720V488a168 168 0 0 1 336 0V720M184 720H840" fill="none" stroke="#C9F26B" stroke-width="57.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="525" r="61" fill="#F4F1EA"/>
+</svg>

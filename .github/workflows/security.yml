@@ -1,0 +1,131 @@
+name: Repository security scans
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private && !github.event.repository.fork }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan commit history for secrets (Gitleaks)
+        id: gitleaks
+        continue-on-error: true
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            --output "$archive"
+          printf '%s  %s\n' "$GITLEAKS_SHA256" "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=HEAD .
+
+      - name: Scan dependency lockfiles (OSV-Scanner)
+        id: osv
+        continue-on-error: true
+        env:
+          OSV_VERSION: 2.7.1
+          OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          mkdir -p "$RUNNER_TEMP/security-reports"
+          scanner="$RUNNER_TEMP/osv-scanner"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64" \
+            --output "$scanner"
+          printf '%s  %s\n' "$OSV_SHA256" "$scanner" | sha256sum --check
+          chmod +x "$scanner"
+          "$scanner" scan source --lockfile=pnpm-lock.yaml --lockfile=src-tauri/Cargo.lock \
+            --format=vertical 2>&1 | tee "$RUNNER_TEMP/security-reports/osv-scanner.txt"
+
+      - name: Scan source code (Semgrep Community Edition)
+        id: semgrep
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/security-reports"
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check 'semgrep==1.187.0'
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --metrics=off --disable-version-check \
+            --config p/default --config p/rust \
+            --exclude=src-tauri/vendor --exclude=dist --exclude=node_modules \
+            --error . 2>&1 | tee "$RUNNER_TEMP/security-reports/semgrep.txt"
+
+      - name: Audit GitHub Actions workflows (zizmor)
+        id: zizmor
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/security-reports"
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install --disable-pip-version-check 'zizmor==1.33.1'
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline . 2>&1 \
+            | tee "$RUNNER_TEMP/security-reports/zizmor.txt"
+
+      - name: Upload advisory scan reports
+        id: reports
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-reports
+          path: ${{ runner.temp }}/security-reports/*.txt
+          if-no-files-found: warn
+          overwrite: true
+
+      - name: Summarize security scans
+        if: ${{ !cancelled() }}
+        env:
+          GITLEAKS_OUTCOME: ${{ steps.gitleaks.outcome }}
+          OSV_OUTCOME: ${{ steps.osv.outcome }}
+          SEMGREP_OUTCOME: ${{ steps.semgrep.outcome }}
+          ZIZMOR_OUTCOME: ${{ steps.zizmor.outcome }}
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+        run: |
+          {
+            echo '## Repository security scans'
+            echo
+            echo '| Scanner | Result | Release policy |'
+            echo '| --- | --- | --- |'
+            echo "| Gitleaks | $GITLEAKS_OUTCOME | Required |"
+            echo "| OSV-Scanner | $OSV_OUTCOME | Advisory |"
+            echo "| Semgrep CE | $SEMGREP_OUTCOME | Advisory |"
+            echo "| zizmor | $ZIZMOR_OUTCOME | Advisory |"
+            echo
+            echo 'For an advisory failure, see the step log for findings or a scanner error.'
+            if [[ -n "$REPORT_URL" ]]; then
+              echo
+              echo "[Download scan reports]($REPORT_URL)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Require a clean Gitleaks scan
+        if: ${{ !cancelled() && steps.gitleaks.outcome != 'success' }}
+        run: |
+          echo '::error::Gitleaks detected a secret or could not complete. See its redacted log.'
+          exit 1

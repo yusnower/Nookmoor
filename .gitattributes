@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+src-tauri/vendor/codex-acp/index.js -text linguist-vendored
