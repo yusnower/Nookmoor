@@ -95,11 +95,8 @@ export function useModelPicker({
     return () => window.clearInterval(timer);
   }, [selectedProfileId, selectedCatalogStale, selectedCatalogTimestamp, prepare]);
 
-  const targetMeta: SessionMeta | null =
-    draft?.meta ??
-    (persistedProfileId === profileId ? persistedMeta ?? null : null) ??
-    profile?.cachedMeta ??
-    null;
+  const matchingMeta = persistedProfileId === profileId ? persistedMeta : null;
+  const targetMeta: SessionMeta | null = draft?.meta ?? matchingMeta ?? profile?.cachedMeta ?? null;
 
   const metaCurrent = getModelChoices(targetMeta).current;
   const currentModelId = pendingModelId ?? metaCurrent;
