@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type { AgentProfile, AppData, Bot, Task, TaskStatus } from '../types';
@@ -57,11 +58,11 @@ export function findTask(data: AppData | undefined, id?: string | null): Task | 
 }
 
 export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
-  queued: '排队中',
-  running: '执行中',
-  waiting_approval: '待确认',
-  review: '待验收',
-  done: '已完成',
-  error: '异常',
-  cancelled: '已取消',
+  get queued() { return t('status.queued'); },
+  get running() { return t('status.executing'); },
+  get waiting_approval() { return t('status.approval'); },
+  get review() { return t('status.review'); },
+  get done() { return t('status.done'); },
+  get error() { return t('status.error'); },
+  get cancelled() { return t('status.cancelled'); },
 };

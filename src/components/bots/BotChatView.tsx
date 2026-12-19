@@ -1,3 +1,4 @@
+import { t, useI18n, Trans, defaultRole, errorMessage } from '../../lib/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { notifications } from '@mantine/notifications';
@@ -41,21 +42,21 @@ function suggestionsFor(bot: Bot): Suggestion[] {
     return [
       {
         icon: <IconSitemap size={17} />,
-        title: '梳理项目结构与入口',
-        desc: '先弄清楚代码是怎么跑起来的',
-        prompt: '先带我快速梳理这个项目的目录结构、入口文件和构建方式，并说明关键模块各自的职责。',
+        title: t('prompt.codeTitle'),
+        desc: t('prompt.codeDesc'),
+        prompt: t('prompt.code'),
       },
       {
         icon: <IconTargetArrow size={17} />,
-        title: '评估一个改动方案',
-        desc: '动手前先判断风险与影响面',
-        prompt: '我准备对项目做一次改动，想先听听你的判断：应该重点关注哪些风险、影响哪些文件？我的想法是：',
+        title: t('prompt.planTitle'),
+        desc: t('prompt.planDesc'),
+        prompt: t('prompt.plan'),
       },
       {
         icon: <IconBug size={17} />,
-        title: '帮我排查一个报错',
-        desc: '贴上报错信息，一起定位根因',
-        prompt: '我遇到了一个报错，想请你结合项目代码帮我定位原因。报错信息是：',
+        title: t('prompt.errorTitle'),
+        desc: t('prompt.errorDesc'),
+        prompt: t('prompt.error'),
       },
     ];
   }
@@ -63,51 +64,51 @@ function suggestionsFor(bot: Bot): Suggestion[] {
     return [
       {
         icon: <IconWriting size={17} />,
-        title: '对齐品牌语气',
-        desc: '从历史文案里提炼表达习惯',
-        prompt: '读完项目里的品牌手册和历史文案后，帮我总结我们的语气特点、常用句式，以及应该避免的表达。',
+        title: t('prompt.toneTitle'),
+        desc: t('prompt.toneDesc'),
+        prompt: t('prompt.tone'),
       },
       {
         icon: <IconBulb size={17} />,
-        title: '给我几版文案方向',
-        desc: '先发散，再收敛到最合适的一版',
-        prompt: '围绕当前项目的新品发布，给我 3 个不同的文案方向，每个方向用一句话概括思路并附一个示例。',
+        title: t('prompt.copyTitle'),
+        desc: t('prompt.copyDesc'),
+        prompt: t('prompt.copy'),
       },
       {
         icon: <IconSitemap size={17} />,
-        title: '梳理品牌资料',
-        desc: '快速了解手册与历史素材',
-        prompt: '先带我快速梳理这个项目里的品牌资料：有哪些文档、各自解决什么问题、写新文案时应该优先参考哪些？',
+        title: t('prompt.brandTitle'),
+        desc: t('prompt.brandDesc'),
+        prompt: t('prompt.brand'),
       },
     ];
   }
   return [
     {
       icon: <IconSitemap size={17} />,
-      title: '梳理项目结构',
-      desc: '快速了解目录与关键资料',
-      prompt: '先带我快速梳理这个项目的结构和关键资料，并告诉我每个目录或文件分别有什么用途。',
+      title: t('prompt.projectTitle'),
+      desc: t('prompt.projectDesc'),
+      prompt: t('prompt.project'),
     },
     {
       icon: <IconTargetArrow size={17} />,
-      title: '最值得验证的假设',
-      desc: '回到访谈与资料里找答案',
-      prompt: '结合项目里的资料，现在最值得验证的假设是什么？为什么？应该怎么用最小成本验证？',
+      title: t('prompt.hypothesisTitle'),
+      desc: t('prompt.hypothesisDesc'),
+      prompt: t('prompt.hypothesis'),
     },
     {
       icon: <IconMessageCircle2 size={17} />,
-      title: '判断一个需求值不值得做',
-      desc: '结合项目目标给出取舍建议',
-      prompt: '我有个新需求/想法，想请你结合项目现状判断是否值得做，并给出理由。具体是：',
+      title: t('prompt.ideaTitle'),
+      desc: t('prompt.ideaDesc'),
+      prompt: t('prompt.idea'),
     },
   ];
 }
 
 export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
-  const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
-  const [text, setText] = useState('');
+  const { text, setText, attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments(`bot:${bot.id}`);
   const profiles = enabledProfiles(data);
   const initialProfile = pickProfile(data, bot.modelId)?.id ?? profiles[0]?.id ?? '';
   const [profileId, setProfileId] = useState(initialProfile);
@@ -118,8 +119,6 @@ export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
     setProfileId(initialProfile);
     setPendingModelId(null);
     setPendingWeightId(null);
-    setText('');
-    clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bot.id]);
 
@@ -161,8 +160,8 @@ export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
       setText(outgoingText);
       setAttachments(outgoingAttachments);
       notifications.show({
-        title: '消息发送失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('chat.sendFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -173,7 +172,7 @@ export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
     try {
       await bridge.cancelTarget(target);
     } catch (error) {
-      notifications.show({ title: '停止生成失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('chat.stopFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -187,11 +186,14 @@ export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
           <IconSparkles size={14} />
         </span>
       </div>
-      <div className="eyebrow">BOT CHAT · {projectName}</div>
-      <h2>和 {bot.name} 聊聊这个项目</h2>
+      <div className="eyebrow">{t('botChat.eyebrow', { project: projectName })}</div>
+      <h2>{t('botChat.heading', { name: bot.name })}</h2>
       <p>
-        {bot.role}。{bot.name} 把 <span className="code-inline">{shortenPath(bot.projectPath)}</span>{' '}
-        当作长期记忆——可以一起查资料、做判断，或先把一件事聊清楚，再交给任务面板执行。
+        <Trans id="botChat.intro" values={{
+          role: defaultRole(bot),
+          name: bot.name,
+          path: <span className="code-inline">{shortenPath(bot.projectPath)}</span>,
+        }} />
       </p>
       <div className="bot-suggestions">
         {suggestions.map((s) => (
@@ -249,7 +251,7 @@ export function BotChatView({ bot, data }: { bot: Bot; data: AppData }) {
             onSelectModel={picker.selectModel}
             onSelectWeight={picker.selectWeight}
             onPrepareProfile={(id) => void picker.prepareProfile(id)}
-            placeholder={`给 ${bot.name} 发消息…`}
+            placeholder={t('botChat.placeholder', { name: bot.name })}
             autoFocus
             testId="bot-composer"
           />

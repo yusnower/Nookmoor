@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -180,13 +181,13 @@ export class TauriBridge implements Bridge {
   }
 
   async pickFolder(): Promise<string | null> {
-    const picked = await open({ directory: true, multiple: false, title: '选择作为 Bot 记忆的本地项目' });
+    const picked = await open({ directory: true, multiple: false, title: t('bot.selectProject') });
     if (!picked) return null;
     return Array.isArray(picked) ? (picked[0] ?? null) : picked;
   }
 
   async pickAttachments(): Promise<Attachment[]> {
-    const picked = await open({ directory: false, multiple: true, title: '添加附件' });
+    const picked = await open({ directory: false, multiple: true, title: t('attachment.add') });
     if (!picked) return [];
     const paths = Array.isArray(picked) ? picked : [picked];
     if (paths.length === 0) return [];
@@ -195,7 +196,7 @@ export class TauriBridge implements Bridge {
 
   async prepareFile(_file: File): Promise<Attachment> {
     // Desktop drag-and-drop of raw File objects is not supported; use pickAttachments.
-    throw new Error('请通过附件按钮选择文件');
+    throw new Error(t('attachment.select'));
   }
 
   inspectProject(path: string): Promise<ProjectInfo> {

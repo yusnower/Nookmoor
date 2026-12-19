@@ -1,3 +1,4 @@
+import { t, useI18n, permissionLabel } from '../../lib/i18n';
 import { useState, type ReactNode } from 'react';
 import {
   IconAlertTriangle,
@@ -29,23 +30,23 @@ import { openLinkTarget } from '../../lib/openTarget';
 export function toolKindVisual(kind?: string | null): { icon: ReactNode; label: string } {
   switch (kind) {
     case 'read':
-      return { icon: <IconFileText size={15} />, label: '读取' };
+      return { icon: <IconFileText size={15} />, label: t('tool.read') };
     case 'edit':
-      return { icon: <IconPencil size={15} />, label: '编辑' };
+      return { icon: <IconPencil size={15} />, label: t('tool.edit') };
     case 'delete':
-      return { icon: <IconTrash size={15} />, label: '删除' };
+      return { icon: <IconTrash size={15} />, label: t('tool.delete') };
     case 'move':
-      return { icon: <IconFileCode size={15} />, label: '移动' };
+      return { icon: <IconFileCode size={15} />, label: t('tool.move') };
     case 'search':
-      return { icon: <IconSearch size={15} />, label: '检索' };
+      return { icon: <IconSearch size={15} />, label: t('tool.search') };
     case 'execute':
-      return { icon: <IconTerminal2 size={15} />, label: '执行' };
+      return { icon: <IconTerminal2 size={15} />, label: t('tool.run') };
     case 'think':
-      return { icon: <IconBrain size={15} />, label: '思考' };
+      return { icon: <IconBrain size={15} />, label: t('tool.think') };
     case 'fetch':
-      return { icon: <IconGlobe size={15} />, label: '获取' };
+      return { icon: <IconGlobe size={15} />, label: t('tool.fetch') };
     default:
-      return { icon: <IconTool size={15} />, label: '工具' };
+      return { icon: <IconTool size={15} />, label: t('tool.other') };
   }
 }
 
@@ -102,6 +103,7 @@ export function StepRow({
   dense?: boolean;
   basePath?: string | null;
 }) {
+  const { t } = useI18n();
   const visual = toolKindVisual(step.kind);
   const out = summarizeValue(step.rawOutput, 160);
   const input = commandSummary(step.rawInput);
@@ -123,7 +125,7 @@ export function StepRow({
                 key={`${loc.path}-${i}`}
                 type="button"
                 className="step-loc step-loc-link"
-                title={`打开文件：${resolveLocalPath(loc.path, basePath)}`}
+                title={t('file.open', { path: resolveLocalPath(loc.path, basePath) })}
                 onClick={(event) => {
                   event.stopPropagation();
                   void openLinkTarget({ kind: 'path', path: resolveLocalPath(loc.path, basePath) });
@@ -149,17 +151,18 @@ export function permissionDecisionLabel(record: PermissionRecord): {
   label: string;
   tone: 'allow' | 'reject' | 'cancel' | 'pending';
 } {
-  if (!record.decision) return { label: '等待确认', tone: 'pending' };
-  if (record.decision.cancelled) return { label: '已取消', tone: 'cancel' };
+  if (!record.decision) return { label: t('permission.pending'), tone: 'pending' };
+  if (record.decision.cancelled) return { label: t('status.cancelled'), tone: 'cancel' };
   const option = record.options.find((o) => o.optionId === record.decision?.optionId);
   const kind = option?.kind ?? '';
   if (kind.startsWith('reject')) {
-    return { label: `已拒绝 · ${record.decision.optionName ?? option?.name ?? ''}`.trim(), tone: 'reject' };
+    return { label: t('permission.denied', { option: permissionLabel(record.decision.optionName ?? option?.name ?? '') }).trim(), tone: 'reject' };
   }
-  return { label: `已允许 · ${record.decision.optionName ?? option?.name ?? ''}`.trim(), tone: 'allow' };
+  return { label: t('permission.allowed', { option: permissionLabel(record.decision.optionName ?? option?.name ?? '') }).trim(), tone: 'allow' };
 }
 
 export function PermissionDecisionRow({ record }: { record: PermissionRecord }) {
+  const { t } = useI18n();
   const info = permissionDecisionLabel(record);
   const icon =
     info.tone === 'allow' ? (
@@ -173,7 +176,7 @@ export function PermissionDecisionRow({ record }: { record: PermissionRecord }) 
     <div className="perm-record">
       <span className={cn('perm-record-icon', info.tone)}>{icon}</span>
       <div className="perm-record-copy">
-        <div className="perm-record-title">{record.toolCall.title || '敏感操作'}</div>
+        <div className="perm-record-title">{record.toolCall.title || t('permission.sensitive')}</div>
         {record.toolCall.locations?.length ? (
           <div className="perm-record-loc truncate">{record.toolCall.locations[0].path}</div>
         ) : null}
@@ -203,6 +206,7 @@ export function ActivityCollapse({
   hideWhenEmpty = true,
   basePath,
 }: ActivityCollapseProps) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const hasDetails = steps.length > 0 || !!reasoning || permissionHistory.length > 0;
   if (!running && !hasDetails && hideWhenEmpty) return null;
@@ -213,9 +217,9 @@ export function ActivityCollapse({
   const currentTitle = activeStep?.title || lastStep?.title;
   const parts: string[] = [];
   if (!running) {
-    parts.push(steps.length > 0 ? `${steps.length} 步` : '执行详情');
-    if (reasoning) parts.push('思考');
-    if (permissionHistory.length > 0) parts.push(`${permissionHistory.length} 次授权`);
+    parts.push(steps.length > 0 ? t('activity.stepsCount', { count: steps.length }) : t('activity.details'));
+    if (reasoning) parts.push(t('tool.think'));
+    if (permissionHistory.length > 0) parts.push(t('activity.permissionsCount', { count: permissionHistory.length }));
   }
 
   return (
@@ -236,18 +240,18 @@ export function ActivityCollapse({
             <span className="activity-summary-text">
               {currentTitle ? (
                 <>
-                  正在执行 <span className="activity-current">· {truncate(currentTitle, 42)}</span>
+                  {t('activity.running')} <span className="activity-current">· {truncate(currentTitle, 42)}</span>
                 </>
               ) : (
-                '正在思考'
+                t('activity.thinking')
               )}
             </span>
-            {steps.length > 0 ? <span className="activity-count">{steps.length} 步</span> : null}
+            {steps.length > 0 ? <span className="activity-count">{t('activity.stepsCount', { count: steps.length })}</span> : null}
           </>
         ) : (
           <>
             <IconRoute size={15} className="activity-route-icon" />
-            <span className="activity-summary-text">执行过程</span>
+            <span className="activity-summary-text">{t('activity.title')}</span>
             <span className="activity-count">{parts.join(' · ')}</span>
           </>
         )}
@@ -259,7 +263,7 @@ export function ActivityCollapse({
           {reasoning ? (
             <div className="activity-block">
               <div className="activity-block-label">
-                <IconBrain size={13} /> 思考过程
+                <IconBrain size={13} /> {t('activity.thought')}
               </div>
               <div className="activity-reasoning">{reasoning}</div>
             </div>
@@ -267,7 +271,7 @@ export function ActivityCollapse({
 
           {steps.length > 0 ? (
             <div className="activity-block">
-              <div className="activity-block-label">步骤</div>
+              <div className="activity-block-label">{t('activity.steps')}</div>
               <div className="activity-steps">
                 {steps.map((step) => (
                   <StepRow key={step.toolCallId} step={step} dense basePath={basePath} />
@@ -278,7 +282,7 @@ export function ActivityCollapse({
 
           {permissionHistory.length > 0 ? (
             <div className="activity-block">
-              <div className="activity-block-label">权限</div>
+              <div className="activity-block-label">{t('activity.permissions')}</div>
               <div className="activity-perms">
                 {permissionHistory.map((record) => (
                   <PermissionDecisionRow key={record.requestId} record={record} />
@@ -289,7 +293,7 @@ export function ActivityCollapse({
 
           {!reasoning && !steps.length && !permissionHistory.length ? (
             <div className="activity-empty">
-              <IconAlertTriangle size={14} /> 暂无更多执行细节
+              <IconAlertTriangle size={14} /> {t('activity.empty')}
             </div>
           ) : null}
         </div>

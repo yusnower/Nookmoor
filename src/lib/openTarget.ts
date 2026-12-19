@@ -1,3 +1,4 @@
+import { t, errorMessage } from './i18n';
 import { notifications } from '@mantine/notifications';
 import type { LinkTarget } from './links';
 import { bridge } from './bridge';
@@ -11,8 +12,8 @@ export async function openLinkTarget(target: LinkTarget): Promise<void> {
     }
   } catch (error) {
     notifications.show({
-      title: target.kind === 'url' ? '无法打开链接' : '无法打开文件',
-      message: error instanceof Error ? error.message : String(error),
+      title: target.kind === 'url' ? t('error.link') : t('error.file'),
+      message: errorMessage(error),
       color: 'red',
     });
   }

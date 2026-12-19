@@ -1,3 +1,4 @@
+import { t, useI18n, errorMessage } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Drawer } from '@mantine/core';
@@ -27,39 +28,39 @@ type TaskDrawerView = 'messages' | 'agents';
 function childStatusLabel(status: ChildAgent['status']): string {
   switch (status) {
     case 'done':
-      return '已完成';
+      return t('status.done');
     case 'error':
-      return '出错';
+      return t('status.failed');
     case 'cancelled':
-      return '已取消';
+      return t('status.cancelled');
     default:
-      return '运行中';
+      return t('status.running');
   }
 }
 
 function mainAcpLogs(task: Task, draft: StreamDraft | undefined, status: TaskStatus): string[] {
   const logs: string[] = [];
-  if (status === 'queued') logs.push('状态：排队中');
-  else if (status === 'waiting_approval') logs.push('状态：等待权限确认');
-  else if (status === 'running') logs.push('状态：运行中');
-  else if (status === 'review') logs.push('状态：执行完成，等待用户确认');
-  else if (status === 'done') logs.push('状态：已完成');
-  else if (status === 'cancelled') logs.push('状态：已取消');
-  else logs.push('状态：执行异常');
+  if (status === 'queued') logs.push(t('log.queued'));
+  else if (status === 'waiting_approval') logs.push(t('log.waiting'));
+  else if (status === 'running') logs.push(t('log.running'));
+  else if (status === 'review') logs.push(t('log.review'));
+  else if (status === 'done') logs.push(t('log.done'));
+  else if (status === 'cancelled') logs.push(t('log.cancelled'));
+  else logs.push(t('log.error'));
 
   const steps = draft?.steps?.length ? draft.steps : task.steps;
   for (const step of steps) {
     const label =
       step.status === 'completed'
-        ? '完成'
+        ? t('task.complete')
         : step.status === 'failed'
-          ? '失败'
+          ? t('status.failure')
           : step.status === 'in_progress'
-            ? '进行中'
-            : '等待';
+            ? t('status.active')
+            : t('status.waiting');
     logs.push(`[${label}] ${step.title}`);
   }
-  if (task.error) logs.push(`错误：${task.error}`);
+  if (task.error) logs.push(t('log.errorDetail', { error: task.error }));
   return logs;
 }
 
@@ -72,10 +73,10 @@ function TaskConversationDrawer({
   bot: Bot | undefined;
   data: AppData;
 }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
-  const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
-  const [text, setText] = useState('');
+  const { text, setText, attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments(`task:${task.id}`);
   const [view, setView] = useState<TaskDrawerView>('messages');
   const profiles = enabledProfiles(data);
   const initialProfileId = pickProfile(data, task.modelId)?.id ?? profiles[0]?.id ?? '';
@@ -87,9 +88,7 @@ function TaskConversationDrawer({
     setProfileId(initialProfileId);
     setPendingModelId(null);
     setPendingWeightId(null);
-    setText('');
     setView('messages');
-    clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.id]);
 
@@ -102,14 +101,14 @@ function TaskConversationDrawer({
   const mainRunning = status === 'running' || status === 'waiting_approval';
   const runningChildren = subagents.filter((child) => child.status === 'running');
   const runningAcpCount = (mainRunning ? 1 : 0) + runningChildren.length;
-  const mainAcpName = pickProfile(data, task.modelId)?.name ?? task.agentName ?? '主 ACP';
+  const mainAcpName = pickProfile(data, task.modelId)?.name ?? task.agentName ?? t('log.main');
   const mainStatusLabel =
     status === 'running'
-      ? '运行中'
+      ? t('status.running')
       : status === 'waiting_approval'
-        ? '待确认'
+        ? t('status.approval')
         : status === 'queued'
-          ? '排队中'
+          ? t('status.queued')
           : TASK_STATUS_LABEL[status];
   const logs = mainAcpLogs(task, draft, status);
 
@@ -144,8 +143,8 @@ function TaskConversationDrawer({
       setText(outgoingText);
       setAttachments(outgoingAttachments);
       notifications.show({
-        title: '消息发送失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('chat.sendFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -156,7 +155,7 @@ function TaskConversationDrawer({
     try {
       await bridge.cancelTarget(target);
     } catch (error) {
-      notifications.show({ title: '停止生成失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('chat.stopFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -166,7 +165,7 @@ function TaskConversationDrawer({
       clearDraft(target);
       setAppData(next);
     } catch (error) {
-      notifications.show({ title: '无法完成任务', message: String(error), color: 'red' });
+      notifications.show({ title: t('task.completeFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -174,7 +173,7 @@ function TaskConversationDrawer({
     <div className="task-drawer">
       <header className="task-drawer-head compact">
         <div className="task-drawer-head-copy">
-          <div className="eyebrow">{bot?.name ?? 'Bot'} · 任务会话</div>
+          <div className="eyebrow">{bot?.name ?? 'Bot'} {t('log.conversation')}</div>
           <h2>{task.title}</h2>
         </div>
         <div className="task-drawer-head-actions">
@@ -185,7 +184,7 @@ function TaskConversationDrawer({
               onClick={() => void confirmComplete()}
               data-testid="task-drawer-complete"
             >
-              <IconCheck size={13} stroke={2.6} /> 确认完成
+              <IconCheck size={13} stroke={2.6} /> {t('task.confirm')}
             </button>
           ) : null}
           <StatusPill status={status} />
@@ -193,14 +192,14 @@ function TaskConversationDrawer({
             type="button"
             className="icon-btn"
             onClick={() => uiActions.closeTaskDrawer()}
-            aria-label="关闭任务详情"
+            aria-label={t('log.close')}
           >
             <IconX size={19} />
           </button>
         </div>
       </header>
 
-      <div className="task-drawer-tabs" role="tablist" aria-label="任务详情视图">
+      <div className="task-drawer-tabs" role="tablist" aria-label={t('log.view')}>
         <button
           type="button"
           role="tab"
@@ -209,7 +208,7 @@ function TaskConversationDrawer({
           onClick={() => setView('messages')}
           data-testid="task-drawer-tab-messages"
         >
-          消息
+          {t('log.messages')}
         </button>
         <button
           type="button"
@@ -219,9 +218,9 @@ function TaskConversationDrawer({
           onClick={() => setView('agents')}
           data-testid="task-drawer-tab-agents"
         >
-          ACP 日志
+          {t('log.title')}
           <span className="task-drawer-tab-count" data-testid="task-drawer-running-count">
-            {runningAcpCount} 运行中
+            {runningAcpCount} {t('status.running')}
           </span>
         </button>
       </div>
@@ -237,8 +236,8 @@ function TaskConversationDrawer({
           onAnswerPermission={(t, requestId, optionId) => bridge.answerPermission(t, requestId, optionId)}
           emptyState={
             <div className="task-drawer-empty">
-              <h3>这段任务会话还没有记录</h3>
-              <p>在下方输入消息，继续和 {bot?.name ?? 'Bot'} 讨论或追加新的要求。</p>
+              <h3>{t('log.noMessages')}</h3>
+              <p>{t('log.addMessage', { name: bot?.name ?? 'Bot' })}</p>
             </div>
           }
         />
@@ -246,10 +245,10 @@ function TaskConversationDrawer({
         <div className="task-acp-view" data-testid="task-acp-view">
           <div className="task-acp-summary">
             <div>
-              <div className="eyebrow">当前运行</div>
-              <strong data-testid="task-acp-running-summary">{runningAcpCount} 个 ACP 正在运行</strong>
+              <div className="eyebrow">{t('log.current')}</div>
+              <strong data-testid="task-acp-running-summary">{t('log.runningCount', { count: runningAcpCount })}</strong>
             </div>
-            <span className="task-acp-summary-note">共派出 {subagents.length} 个子 ACP</span>
+            <span className="task-acp-summary-note">{t('log.childCount', { count: subagents.length })}</span>
           </div>
 
           <div className="task-acp-list">
@@ -257,7 +256,7 @@ function TaskConversationDrawer({
               <header className="task-acp-card-head">
                 <div className="task-acp-card-title">
                   <strong>{mainAcpName}</strong>
-                  <span className="task-acp-role">主 ACP</span>
+                  <span className="task-acp-role">{t('log.main')}</span>
                 </div>
                 <span className={cn('task-acp-status', status === 'done' ? 'done' : status === 'error' ? 'error' : status === 'cancelled' ? 'cancelled' : 'running')}>
                   {mainStatusLabel}
@@ -276,8 +275,8 @@ function TaskConversationDrawer({
               <section className="task-acp-card" key={child.id} data-testid="task-acp-child" data-child-status={child.status}>
                 <header className="task-acp-card-head">
                   <div className="task-acp-card-title">
-                    <strong>{child.name || '子 ACP'}</strong>
-                    <span className="task-acp-role">子 ACP</span>
+                    <strong>{child.name || t('task.child')}</strong>
+                    <span className="task-acp-role">{t('task.child')}</span>
                   </div>
                   <span className={cn('task-acp-status', child.status)}>{childStatusLabel(child.status)}</span>
                 </header>
@@ -291,14 +290,14 @@ function TaskConversationDrawer({
                       </div>
                     ))
                   ) : (
-                    <div className="task-acp-log-line muted">暂无日志</div>
+                    <div className="task-acp-log-line muted">{t('log.empty')}</div>
                   )}
                 </div>
               </section>
             ))}
 
             {subagents.length === 0 ? (
-              <div className="task-acp-empty">当前没有派出子 ACP，Agent 直接在主会话中执行任务。</div>
+              <div className="task-acp-empty">{t('log.noChildren')}</div>
             ) : null}
           </div>
         </div>
@@ -326,7 +325,7 @@ function TaskConversationDrawer({
           onSelectModel={picker.selectModel}
           onSelectWeight={picker.selectWeight}
           onPrepareProfile={(id) => void picker.prepareProfile(id)}
-          placeholder={running ? '正在执行…' : `继续和 ${bot?.name ?? 'Bot'} 对话…`}
+          placeholder={running ? t('task.working') : t('task.followUp', { name: bot?.name ?? 'Bot' })}
           autoFocus
           testId="task-detail-composer"
         />

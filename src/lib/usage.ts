@@ -1,3 +1,5 @@
+import { t, formatNumber, meterLabel } from './i18n';
+import { decimal } from './format';
 import type { AppData, QuotaMeter, QuotaPool, UsageInfo } from '../types';
 
 export interface UsageTotals {
@@ -92,21 +94,21 @@ export function collectProfileUsage(
   return { last5h, last7d };
 }
 
-/** Parse an ISO 8601 duration from ACP quota meters (PT5H / P7D / P1M) into a short Chinese label. */
+/** Parse an ISO 8601 duration from ACP quota meters (PT5H / P7D / P1M) into a compact localized label. */
 export function quotaWindowLabel(meter: Pick<QuotaMeter, 'window' | 'label' | 'meterId'>): string {
   const window = meter.window?.trim().toUpperCase() ?? '';
   let hours = /^PT(\d+)H$/.exec(window);
-  if (hours) return `${Number(hours[1])} 小时`;
+  if (hours) return t('quota.hours', { count: Number(hours[1]) });
   let minutes = /^PT(\d+)M$/.exec(window);
-  if (minutes) return `${Number(minutes[1])} 分钟`;
+  if (minutes) return t('quota.minutes', { count: Number(minutes[1]) });
   let days = /^P(\d+)D$/.exec(window);
-  if (days) return Number(days[1]) === 7 ? '周' : `${Number(days[1])} 天`;
-  if (window === 'P1M') return '月';
+  if (days) return Number(days[1]) === 7 ? t('quota.week') : t('quota.days', { count: Number(days[1]) });
+  if (window === 'P1M') return t('quota.month');
   return meter.label || meter.meterId;
 }
 
 export function quotaMeterLabel(meter: QuotaMeter): string {
-  return meter.label || quotaWindowLabel(meter) || meter.meterId;
+  return meter.label ? meterLabel(meter.label) : quotaWindowLabel(meter) || meter.meterId;
 }
 
 export function meterPercent(meter: QuotaMeter): number | null {
@@ -139,9 +141,7 @@ export function flattenQuotaMeters(pools: QuotaPool[]): Array<{ pool: QuotaPool;
 }
 
 export function formatQuotaNumber(value: number): string {
-  if (Math.abs(value) >= 100) return Math.round(value).toLocaleString('zh-CN');
-  if (Number.isInteger(value)) return String(value);
-  return value.toFixed(2).replace(/\.?0+$/, '');
+  return formatNumber(value, { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 2 });
 }
 
 export function formatQuotaAmount(meter: QuotaMeter): string | null {
@@ -150,10 +150,10 @@ export function formatQuotaAmount(meter: QuotaMeter): string | null {
     return `${formatQuotaNumber(meter.used)} / ${formatQuotaNumber(meter.limit)}${unit}`;
   }
   if (typeof meter.remaining === 'number') {
-    return `剩余 ${formatQuotaNumber(meter.remaining)}${unit}`;
+    return t('quota.remaining', { amount: formatQuotaNumber(meter.remaining), unit });
   }
   if (typeof meter.limit === 'number') {
-    return `上限 ${formatQuotaNumber(meter.limit)}${unit}`;
+    return t('quota.limit', { amount: formatQuotaNumber(meter.limit), unit });
   }
   return null;
 }
@@ -163,26 +163,26 @@ export function formatResetAt(iso?: string | null, now = Date.now()): string | n
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return null;
   const diff = at - now;
-  if (diff <= 0) return '即将重置';
+  if (diff <= 0) return t('quota.soon');
   const totalMinutes = Math.ceil(diff / 60_000);
-  if (totalMinutes < 60) return `${totalMinutes} 分钟后重置`;
+  if (totalMinutes < 60) return t('quota.resetMinutes', { count: totalMinutes });
   const totalHours = Math.floor(diff / 3_600_000);
   if (totalHours < 24) {
     const minutes = Math.round((diff - totalHours * 3_600_000) / 60_000);
     return minutes > 0 && totalHours < 6
-      ? `${totalHours} 小时 ${minutes} 分钟后重置`
-      : `${totalHours} 小时后重置`;
+      ? t('quota.resetMixed', { hours: totalHours, minutes })
+      : t('quota.resetHours', { count: totalHours });
   }
   const days = Math.ceil(diff / 86_400_000);
-  return `${days} 天后重置`;
+  return t('quota.resetDays', { count: days });
 }
 
 export function formatUsageTotals(totals: UsageTotals): string {
-  if (totals.requests === 0) return '暂无请求';
+  if (totals.requests === 0) return t('usage.none');
   const compact = (value: number): string => {
-    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-    if (value >= 1000) return `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}k`;
+    if (value >= 1_000_000) return `${decimal(value / 1_000_000, 1)}M`;
+    if (value >= 1000) return `${decimal(value / 1000, value >= 10_000 ? 0 : 1)}k`;
     return String(value);
   };
-  return `${compact(totals.totalTokens)} tokens · ${totals.requests} 次请求`;
+  return t('usage.totals', { tokens: compact(totals.totalTokens), count: totals.requests });
 }

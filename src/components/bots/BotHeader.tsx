@@ -1,3 +1,5 @@
+import { discardInput } from '../../lib/useComposerInput';
+import { useI18n, defaultRole, errorMessage } from '../../lib/i18n';
 import { useSelector } from '@tanstack/react-store';
 import { useNavigate } from '@tanstack/react-router';
 import { Menu, Tooltip } from '@mantine/core';
@@ -32,6 +34,7 @@ interface BotHeaderProps {
 }
 
 export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
@@ -75,7 +78,7 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
     try {
       await bridge.openPath(bot.projectPath);
     } catch (error) {
-      notifications.show({ title: '无法打开项目目录', message: String(error), color: 'red' });
+      notifications.show({ title: t('bot.openFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -85,24 +88,25 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      notifications.show({ title: '复制失败', message: '当前环境不支持剪贴板写入', color: 'red' });
+      notifications.show({ title: t('common.copyFailed'), message: t('common.noClipboard'), color: 'red' });
     }
   };
 
   const clearChat = () => {
     uiActions.confirm({
-      title: `清空与 ${bot.name} 的聊天？`,
-      message: '聊天面板中的全部消息会被移除，任务卡片与项目文件不受影响。',
-      confirmLabel: '清空聊天',
+      title: () => t('bot.clearQuestion', { name: bot.name }),
+      message: () => t('bot.clearWarning'),
+      confirmLabel: () => t('bot.clear'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.clearBotChat(bot.id);
+          discardInput(`bot:${bot.id}`);
           clearDraft({ kind: 'bot_chat', id: bot.id });
           setAppData(next);
-          notifications.show({ title: '聊天已清空', message: `可以重新和 ${bot.name} 聊聊这个项目了。`, color: 'green' });
+          notifications.show({ title: t('bot.cleared'), message: t('bot.startAgain', { name: bot.name }), color: 'green' });
         } catch (error) {
-          notifications.show({ title: '清空失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('bot.clearFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -110,20 +114,25 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
 
   const removeBot = () => {
     uiActions.confirm({
-      title: `删除 ${bot.name}？`,
-      message: `与 ${bot.name} 关联的 ${botTasks.length} 个任务卡片和聊天记录会一并删除。本地项目目录 ${shortenPath(bot.projectPath)} 不会被修改。`,
-      confirmLabel: '删除 Bot',
+      title: () => t('common.deleteNamed', { name: bot.name }),
+      message: () => t('bot.deleteWarning', { name: bot.name, count: botTasks.length, path: shortenPath(bot.projectPath) }),
+      confirmLabel: () => t('bot.delete'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.deleteBot(bot.id);
-          for (const task of botTasks) clearDraft({ kind: 'task', id: task.id });
+          discardInput(`bot:${bot.id}`);
+          discardInput(`new-task:${bot.id}`);
+          for (const task of botTasks) {
+            discardInput(`task:${task.id}`);
+            clearDraft({ kind: 'task', id: task.id });
+          }
           clearDraft({ kind: 'bot_chat', id: bot.id });
           setAppData(next);
-          notifications.show({ title: `${bot.name} 已删除`, message: '本地项目文件保持原样。', color: 'green' });
+          notifications.show({ title: t('common.deletedNamed', { name: bot.name }), message: t('bot.filesKept'), color: 'green' });
           void navigate({ to: '/bots' });
         } catch (error) {
-          notifications.show({ title: '删除 Bot 失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('bot.deleteFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -136,9 +145,9 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
         <div className="bot-header-copy">
           <div className="bot-header-title-row">
             <h1>{bot.name}</h1>
-            {bot.role ? <span className="bot-role-tag">{bot.role}</span> : null}
+            {bot.role ? <span className="bot-role-tag">{defaultRole(bot)}</span> : null}
           </div>
-          <Tooltip label={`项目记忆 · ${bot.projectPath}`} withArrow={false} offset={6}>
+          <Tooltip label={t('bot.projectFolder', { path: bot.projectPath })} withArrow={false} offset={6}>
             <button type="button" className="bot-project-inline" onClick={() => void openFolder()}>
               <IconFolder size={13} />
               <span className="truncate">{shortenPath(bot.projectPath)}</span>
@@ -148,7 +157,7 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
         </div>
       </div>
 
-      <div className="bot-segmented" role="tablist" aria-label="Bot 工作模式">
+      <div className="bot-segmented" role="tablist" aria-label={t('bot.mode')}>
         <button
           type="button"
           role="tab"
@@ -158,7 +167,7 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
           data-testid="tab-chat"
         >
           <IconMessage2 size={15} />
-          聊天
+          {t('bot.chat')}
           {chatRunning ? (
             chatDraft?.permission ? <span className="bot-seg-dot approval" /> : <span className="bot-seg-dot" />
           ) : null}
@@ -172,7 +181,7 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
           data-testid="tab-tasks"
         >
           <IconLayoutKanban size={15} />
-          任务面板
+          {t('bot.tasks')}
           {taskApprovalCount > 0 ? (
             <span className="bot-seg-badge approval" data-testid="tab-approval-badge">
               {taskApprovalCount}
@@ -184,17 +193,17 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
       </div>
 
       <div className="bot-header-actions">
-        <Tooltip label="项目记忆目录" withArrow={false} offset={6}>
-          <button type="button" className="icon-btn header-icon-btn" onClick={() => void openFolder()} aria-label="打开项目目录">
+        <Tooltip label={t('bot.memory')} withArrow={false} offset={6}>
+          <button type="button" className="icon-btn header-icon-btn" onClick={() => void openFolder()} aria-label={t('bot.openFolder')}>
             <IconFolderOpen size={17} />
           </button>
         </Tooltip>
-        <Tooltip label="编辑 Bot" withArrow={false} offset={6}>
+        <Tooltip label={t('bot.edit')} withArrow={false} offset={6}>
           <button
             type="button"
             className="icon-btn header-icon-btn"
             onClick={() => uiActions.openBotModal(bot)}
-            aria-label="编辑 Bot"
+            aria-label={t('bot.edit')}
             data-testid="edit-bot-button"
           >
             <IconPencil size={16} />
@@ -202,30 +211,30 @@ export function BotHeader({ bot, data, tab, onTabChange }: BotHeaderProps) {
         </Tooltip>
         <Menu position="bottom-end" offset={6} withinPortal transitionProps={{ transition: 'pop', duration: 120 }}>
           <Menu.Target>
-            <button type="button" className="icon-btn header-icon-btn" aria-label="更多 Bot 操作" data-testid="bot-menu">
+            <button type="button" className="icon-btn header-icon-btn" aria-label={t('bot.more')} data-testid="bot-menu">
               <IconDots size={18} />
             </button>
           </Menu.Target>
           <Menu.Dropdown>
             <Menu.Item leftSection={<IconPencil size={15} />} onClick={() => uiActions.openBotModal(bot)}>
-              编辑 Bot
+              {t('bot.edit')}
             </Menu.Item>
             <Menu.Item
               leftSection={copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
               onClick={() => void copyPath()}
             >
-              {copied ? '已复制项目路径' : '复制项目路径'}
+              {copied ? t('bot.pathCopied') : t('bot.copyPath')}
             </Menu.Item>
             <Menu.Item
               leftSection={<IconEraser size={15} />}
               disabled={chatCount === 0 || chatRunning}
               onClick={clearChat}
             >
-              清空聊天记录
+              {t('bot.clearHistory')}
             </Menu.Item>
             <Menu.Divider />
             <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={removeBot}>
-              删除 Bot
+              {t('bot.delete')}
             </Menu.Item>
           </Menu.Dropdown>
         </Menu>

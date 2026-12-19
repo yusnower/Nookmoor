@@ -1,3 +1,5 @@
+import { discardInput } from '../../lib/useComposerInput';
+import { formatNumber, useI18n, errorMessage } from '../../lib/i18n';
 import { useMemo, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { notifications } from '@mantine/notifications';
@@ -13,6 +15,7 @@ import { TaskComposer } from './TaskComposer';
 import { TaskCard, effectiveTaskStatus } from './TaskCard';
 
 export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
   const [filter, setFilter] = useState<TaskFilterKey>('unfinished');
@@ -72,8 +75,8 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
       return true;
     } catch (error) {
       notifications.show({
-        title: '任务派发失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('task.sendFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
       return false;
@@ -90,8 +93,8 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
       setFilter('unfinished');
     } catch (error) {
       notifications.show({
-        title: '无法重新执行',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('task.retryFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -105,8 +108,8 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
       setAppData(next);
     } catch (error) {
       notifications.show({
-        title: '无法完成任务',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('task.completeFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -114,17 +117,18 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
 
   const handleDelete = (task: Task) => {
     uiActions.confirm({
-      title: '删除这个任务？',
-      message: `「${truncate(task.title, 32)}」的卡片、结果与执行记录都会被移除，且无法恢复。`,
-      confirmLabel: '删除任务',
+      title: () => t('task.deleteQuestion'),
+      message: () => t('task.deleteWarning', { title: truncate(task.title, 32) }),
+      confirmLabel: () => t('task.delete'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.deleteTask(task.id);
+          discardInput(`task:${task.id}`);
           clearDraft({ kind: 'task', id: task.id });
           setAppData(next);
         } catch (error) {
-          notifications.show({ title: '删除失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('common.deleteFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -136,7 +140,7 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
     try {
       await bridge.cancelTarget(target);
     } catch (error) {
-      notifications.show({ title: '停止任务失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('task.stopFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -144,7 +148,7 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
     <div className="task-board" data-testid="task-board">
       <div className="task-board-top">
         <div className="task-filters">
-          <div className="task-filter-tabs" role="tablist" aria-label="任务筛选">
+          <div className="task-filter-tabs" role="tablist" aria-label={t('task.filter')}>
             {TASK_FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -156,7 +160,7 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
                 data-testid={`task-filter-${f.key}`}
               >
                 {f.label}
-                <span className="task-filter-count">{counts[f.key]}</span>
+                <span className="task-filter-count">{formatNumber(counts[f.key])}</span>
               </button>
             ))}
           </div>
@@ -182,36 +186,36 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
                 <IconSparkles size={18} />
               </span>
             </div>
-            <h3>把第一件事交给 {bot.name}</h3>
+            <h3>{t('task.first', { name: bot.name })}</h3>
             <p>
-              在下方描述一个任务，它就会变成一张卡片。{bot.name} 会按规范直接执行并自动处理授权，把最终结果或异常都留在卡片里。
+              {t('task.firstHint', { name: bot.name })}
             </p>
             <div className="task-empty-points">
               <span>
-                <IconSparkles size={14} /> 只关心交付结果
+                <IconSparkles size={14} /> {t('task.pointResult')}
               </span>
               <span>
-                <IconShieldCheck size={14} /> 自动授权直接实施
+                <IconShieldCheck size={14} /> {t('task.pointApprove')}
               </span>
               <span>
-                <IconArrowRight size={14} /> 需要时再展开过程
+                <IconArrowRight size={14} /> {t('task.pointLogs')}
               </span>
             </div>
           </div>
         ) : visible.length === 0 ? (
           <div className="task-empty small fade-up" data-testid="task-empty">
-            <h3>{filter === 'unfinished' ? '暂时没有未完成的任务' : '这个筛选下还没有任务'}</h3>
+            <h3>{filter === 'unfinished' ? t('task.noUnfinished') : t('task.noMatch')}</h3>
             <p>
               {filter === 'unfinished'
-                ? '已完成的任务保留在「已完成」筛选里。'
-                : '换一个筛选条件，或查看未完成任务。'}
+                ? t('task.keepCompleted')
+                : t('task.switchFilter')}
             </p>
             <button
               type="button"
               className="btn btn-soft btn-sm"
               onClick={() => setFilter(filter === 'unfinished' ? 'done' : 'unfinished')}
             >
-              {filter === 'unfinished' ? '查看已完成任务' : '查看未完成任务'}
+              {filter === 'unfinished' ? t('task.viewCompleted') : t('task.viewOpen')}
             </button>
           </div>
         ) : (

@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import {
   Children,
   createContext,
@@ -35,6 +36,7 @@ function childrenToText(children: ReactNode): string {
 }
 
 function CodeBlock({ children, node: _node, ...rest }: ComponentPropsWithoutRef<'pre'> & { node?: unknown }) {
+  const { t } = useI18n();
   const preRef = useRef<HTMLPreElement>(null);
   const [copied, setCopied] = useState(false);
 
@@ -59,9 +61,9 @@ function CodeBlock({ children, node: _node, ...rest }: ComponentPropsWithoutRef<
     <div className="md-code">
       <div className="md-code-bar">
         <span>{language || 'code'}</span>
-        <button type="button" className="md-code-copy" onClick={() => void copy()} aria-label="复制代码">
+        <button type="button" className="md-code-copy" onClick={() => void copy()} aria-label={t('code.copy')}>
           {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
-          {copied ? '已复制' : '复制'}
+          {copied ? t('common.copied') : t('common.copy')}
         </button>
       </div>
       <CodeBlockContext.Provider value={true}>
@@ -88,13 +90,14 @@ function markdownUrlTransform(url: string): string {
 }
 
 function Anchor({ children, node: _node, href, onClick, ...rest }: ComponentPropsWithoutRef<'a'> & { node?: unknown }) {
+  const { t } = useI18n();
   const basePath = useContext(MarkdownBasePathContext);
   const target = href ? resolveHrefTarget(href, basePath) : null;
   const title =
     target?.kind === 'url'
-      ? `打开链接：${target.url}`
+      ? t('link.open', { url: target.url })
       : target?.kind === 'path'
-        ? `打开文件：${target.path}`
+        ? t('file.open', { path: target.path })
         : href;
   return (
     <a
@@ -121,6 +124,7 @@ function Anchor({ children, node: _node, href, onClick, ...rest }: ComponentProp
 }
 
 function InlineCode({ children, node: _node, className, ...rest }: ComponentPropsWithoutRef<'code'> & { node?: unknown }) {
+  const { t } = useI18n();
   const inCodeBlock = useContext(CodeBlockContext);
   const basePath = useContext(MarkdownBasePathContext);
   if (inCodeBlock) {
@@ -143,7 +147,7 @@ function InlineCode({ children, node: _node, className, ...rest }: ComponentProp
     <button
       type="button"
       className="md-inline-link"
-      title={target.kind === 'url' ? `打开链接：${target.url}` : `打开文件：${target.path}`}
+      title={target.kind === 'url' ? t('link.open', { url: target.url }) : t('file.open', { path: target.path })}
       onClick={(event) => {
         event.stopPropagation();
         void openLinkTarget(target);
@@ -163,6 +167,7 @@ function MarkdownImage({
   node: _node,
   ...rest
 }: ComponentPropsWithoutRef<'img'> & { node?: unknown }) {
+  const { t } = useI18n();
   const basePath = useContext(MarkdownBasePathContext);
   const rawSrc = typeof src === 'string' ? src.trim() : '';
   const remote = /^(https?:|data:|blob:)/i.test(rawSrc);
@@ -197,7 +202,7 @@ function MarkdownImage({
       <button
         type="button"
         className="md-image-button"
-        title={`点击用系统应用打开：${localPath}`}
+        title={t('file.system', { path: localPath })}
         onClick={(event) => {
           event.stopPropagation();
           void openLinkTarget({ kind: 'path', path: localPath });
@@ -212,7 +217,7 @@ function MarkdownImage({
     <button
       type="button"
       className={cn('md-file-chip', failed && 'is-fallback')}
-      title={`打开文件：${localPath}`}
+      title={t('file.open', { path: localPath })}
       onClick={(event) => {
         event.stopPropagation();
         void openLinkTarget({ kind: 'path', path: localPath });
@@ -221,7 +226,7 @@ function MarkdownImage({
     >
       <IconFileText size={14} />
       <span>{alt?.trim() || fileNameOf(localPath)}</span>
-      <small>{failed ? '点击打开' : '加载中…'}</small>
+      <small>{failed ? t('file.click') : t('common.loading')}</small>
     </button>
   );
 }

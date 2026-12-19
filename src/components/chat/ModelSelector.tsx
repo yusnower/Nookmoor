@@ -1,3 +1,4 @@
+import { formatPercent, useI18n, profileDescription, previewDescription } from '../../lib/i18n';
 import { Menu } from '@mantine/core';
 import {
   IconCheck,
@@ -64,11 +65,12 @@ export function ModelSelector({
   onSelectWeight,
   onPrepare,
 }: ModelSelectorProps) {
+  const { t } = useI18n();
   const selected = profiles.find((p) => p.id === profileId) ?? profiles[0];
   if (!selected) {
     return (
-      <span className="model-selector-empty" title="请先在设置中添加模型代理">
-        未配置模型
+      <span className="model-selector-empty" title={t('picker.addFirst')}>
+        {t('picker.empty')}
       </span>
     );
   }
@@ -87,7 +89,7 @@ export function ModelSelector({
   const label = shortModelName || currentWeightName
     ? labelParts.join(' · ')
     : selectedPreparing
-      ? `${selected.name} · 加载中…`
+      ? t('picker.loading', { name: selected.name })
       : selected.name;
 
   return (
@@ -120,7 +122,7 @@ export function ModelSelector({
       </Menu.Target>
 
       <Menu.Dropdown className="model-selector-menu" style={{ minWidth: 300 }}>
-        <Menu.Label className="session-menu-label">模型与权重</Menu.Label>
+        <Menu.Label className="session-menu-label">{t('picker.choose')}</Menu.Label>
         {profiles.map((profile) => {
           const isSelected = profile.id === selected.id;
           const scopedMeta = isSelected ? meta : profile.cachedMeta;
@@ -159,14 +161,14 @@ export function ModelSelector({
                 >
                   <span className="model-menu-item">
                     <span className="model-menu-name">{profile.name}</span>
-                    <span className="model-menu-desc">{profile.description || 'ACP Agent 代理'}</span>
+                    <span className="model-menu-desc">{profileDescription(profile.description) || t('picker.agents')}</span>
                   </span>
                 </Menu.Sub.Item>
               </Menu.Sub.Target>
               <Menu.Sub.Dropdown className="model-submenu" style={{ minWidth: 290, maxHeight: 400, overflowY: 'auto' }}>
                 {quotaMeters.length > 0 ? (
                   <>
-                    <Menu.Label className="session-menu-label">{profile.name} · 账户额度</Menu.Label>
+                    <Menu.Label className="session-menu-label">{profile.name} {t('picker.quota')}</Menu.Label>
                     <div className="model-quota-strip" data-testid="model-quota-strip">
                       {quotaMeters.map(({ pool, meter }) => {
                         const percent = meterPercent(meter);
@@ -180,10 +182,10 @@ export function ModelSelector({
                           <span
                             key={`${pool.poolId}-${meter.meterId}`}
                             className={cn('model-quota-item', tone)}
-                            title={`${quotaMeterLabel(meter)}${percent != null ? ` · ${Math.round(percent * 10) / 10}%` : ''}`}
+                            title={`${quotaMeterLabel(meter)}${percent != null ? ` · ${formatPercent(percent, 1)}` : ''}`}
                           >
                             {quotaWindowLabel(meter)}
-                            {percent != null ? ` ${Math.round(percent)}%` : ''}
+                            {percent != null ? ` ${formatPercent(percent)}` : ''}
                           </span>
                         );
                       })}
@@ -193,8 +195,8 @@ export function ModelSelector({
                 ) : null}
                 {weights && weights.options.length > 0 ? (
                   <>
-                    <Menu.Label className="session-menu-label">{profile.name} · 模型权重</Menu.Label>
-                    <div className="model-weight-grid" role="group" aria-label={`${profile.name} 模型权重`}>
+                    <Menu.Label className="session-menu-label">{profile.name} {t('picker.effort')}</Menu.Label>
+                    <div className="model-weight-grid" role="group" aria-label={t('picker.effortFor', { name: profile.name })}>
                       {weights.options.map((choice) => {
                         const current = isSelected && checkedWeightId === choice.id;
                         return (
@@ -214,10 +216,10 @@ export function ModelSelector({
                     <Menu.Divider />
                   </>
                 ) : null}
-                <Menu.Label className="session-menu-label">{profile.name} · 模型</Menu.Label>
+                <Menu.Label className="session-menu-label">{profile.name} {t('picker.model')}</Menu.Label>
                 {isPreparing && choices.options.length === 0 ? (
                   <Menu.Item disabled leftSection={<IconLoader2 size={14} className="spin" />}>
-                    正在读取模型列表…
+                    {t('picker.reading')}
                   </Menu.Item>
                 ) : null}
                 {showFallback ? (
@@ -226,8 +228,8 @@ export function ModelSelector({
                     rightSection={isSelected ? <IconCheck size={14} className="session-menu-check" /> : null}
                   >
                     <span className="model-menu-item">
-                      <span className="model-menu-name">使用 {profile.name}</span>
-                      <span className="model-menu-desc">暂未发现可选模型，直接使用该代理</span>
+                      <span className="model-menu-name">{t('picker.use', { name: profile.name })}</span>
+                      <span className="model-menu-desc">{t('picker.fallback')}</span>
                     </span>
                   </Menu.Item>
                 ) : null}
@@ -247,7 +249,7 @@ export function ModelSelector({
                       <span className={cn('model-menu-name', isSelected && checkedModelId === choice.id && 'is-current')}>
                         {choice.name}
                       </span>
-                      {choice.description ? <span className="model-menu-desc">{choice.description}</span> : null}
+                      {choice.description ? <span className="model-menu-desc">{previewDescription(choice.description)}</span> : null}
                     </span>
                   </Menu.Item>
                 ))}

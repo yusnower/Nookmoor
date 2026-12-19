@@ -1,3 +1,4 @@
+import { useI18n, permissionLabel, errorMessage } from '../../lib/i18n';
 import { useState } from 'react';
 import {
   IconAlertTriangle,
@@ -24,6 +25,7 @@ function optionButtonClass(option: PermissionOption, primaryId: string | undefin
 }
 
 export function PermissionCard({ request, onAnswer, className }: PermissionCardProps) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { toolCall, options } = request;
@@ -47,7 +49,7 @@ export function PermissionCard({ request, onAnswer, className }: PermissionCardP
     try {
       await onAnswer(request.requestId, option?.optionId ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(errorMessage(err));
       setBusy(null);
     }
   };
@@ -60,12 +62,12 @@ export function PermissionCard({ request, onAnswer, className }: PermissionCardP
         </span>
         <div className="perm-card-heading">
           <div className="perm-card-eyebrow">
-            <span>需要你的确认</span>
+            <span>{t('permission.required')}</span>
             <span className="perm-card-wait">
-              <span className="perm-card-wait-dot" /> 等待授权
+              <span className="perm-card-wait-dot" /> {t('permission.waiting')}
             </span>
           </div>
-          <div className="perm-card-title">{toolCall.title || 'Agent 想要执行一个敏感操作'}</div>
+          <div className="perm-card-title">{toolCall.title || t('permission.request')}</div>
         </div>
       </div>
 
@@ -116,7 +118,7 @@ export function PermissionCard({ request, onAnswer, className }: PermissionCardP
               ) : option.optionId === primary?.optionId ? (
                 <IconShieldCheck size={15} />
               ) : null}
-              {option.name}
+              {permissionLabel(option.name)}
             </button>
           ))}
         </div>

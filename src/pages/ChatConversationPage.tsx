@@ -1,3 +1,5 @@
+import { discardInput } from '../lib/useComposerInput';
+import { useI18n, errorMessage } from '../lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
@@ -31,20 +33,20 @@ import { ChatThread } from '../components/chat/ChatThread';
 import { Composer } from '../components/chat/Composer';
 
 export function ChatConversationPage() {
+  const { t } = useI18n();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const conversationId = decodeURIComponent(pathname.split('/').filter(Boolean)[1] ?? '');
   const navigate = useNavigate();
   const { data } = useAppData();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
-  const { attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments();
+  const { text, setText, attachments, addFromPicker, addFiles, remove, clear, setAttachments } = useAttachments(`chat:${conversationId}`);
 
   const conversation = data?.conversations.find((c) => c.id === conversationId);
   const profiles = enabledProfiles(data);
   const resolvedProfile = pickProfile(data, conversation?.modelId);
   const initialProfileId = resolvedProfile?.id ?? profiles[0]?.id ?? '';
 
-  const [text, setText] = useState('');
   const [profileId, setProfileId] = useState(initialProfileId);
   const [pendingModelId, setPendingModelId] = useState<string | null>(null);
   const [pendingWeightId, setPendingWeightId] = useState<string | null>(null);
@@ -56,8 +58,6 @@ export function ChatConversationPage() {
     setProfileId(initialProfileId);
     setPendingModelId(null);
     setPendingWeightId(null);
-    setText('');
-    clear();
     setEditingTitle(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
@@ -101,10 +101,10 @@ export function ChatConversationPage() {
         <div className="bot-missing-art">
           <IconMessage2 size={26} />
         </div>
-        <h2>这段对话不存在</h2>
-        <p>它可能已经被删除，或者还没有开始。</p>
+        <h2>{t('chat.notFound')}</h2>
+        <p>{t('chat.missing')}</p>
         <button type="button" className="btn btn-ink" onClick={() => void navigate({ to: '/chat' })}>
-          <IconArrowLeft size={16} /> 开始新对话
+          <IconArrowLeft size={16} /> {t('chat.start')}
         </button>
       </div>
     );
@@ -130,8 +130,8 @@ export function ChatConversationPage() {
       setText(outgoingText);
       setAttachments(outgoingAttachments);
       notifications.show({
-        title: '消息发送失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('chat.sendFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -142,7 +142,7 @@ export function ChatConversationPage() {
     try {
       await bridge.cancelTarget(target);
     } catch (error) {
-      notifications.show({ title: '停止生成失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('chat.stopFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -158,25 +158,26 @@ export function ChatConversationPage() {
       setAppData(next);
     } catch (error) {
       setTitleDraft(conversation.title);
-      notifications.show({ title: '重命名失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('chat.renameFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
   const removeConversation = () => {
     uiActions.confirm({
-      title: '删除这段对话？',
-      message: `「${truncate(conversation.title, 28)}」的全部消息会被移除，且无法恢复。`,
-      confirmLabel: '删除对话',
+      title: () => t('chat.deleteQuestion'),
+      message: () => t('chat.deleteWarning', { title: truncate(conversation.title, 28) }),
+      confirmLabel: () => t('chat.delete'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.deleteConversation(conversation.id);
+          discardInput(`chat:${conversation.id}`);
           clearDraft(target);
           setAppData(next);
-          notifications.show({ title: '对话已删除', message: '已返回对话首页。', color: 'green' });
+          notifications.show({ title: t('chat.deleted'), message: t('chat.returned'), color: 'green' });
           void navigate({ to: '/chat' });
         } catch (error) {
-          notifications.show({ title: '删除对话失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('chat.deleteFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -195,21 +196,22 @@ export function ChatConversationPage() {
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onBlur={() => void commitTitle()}
                 onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                   if (e.key === 'Escape') {
                     setTitleDraft(conversation.title);
                     setEditingTitle(false);
                   }
                 }}
                 maxLength={80}
-                aria-label="对话标题"
+                aria-label={t('chat.title')}
               />
-              <Tooltip label="保存标题" withArrow={false} offset={6}>
+              <Tooltip label={t('chat.saveTitle')} withArrow={false} offset={6}>
                 <button
                   type="button"
                   className="icon-btn sm"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => void commitTitle()}
-                  aria-label="保存标题"
+                  aria-label={t('chat.saveTitle')}
                 >
                   <IconCheck size={15} />
                 </button>
@@ -222,7 +224,7 @@ export function ChatConversationPage() {
                   setTitleDraft(conversation.title);
                   setEditingTitle(false);
                 }}
-                aria-label="取消重命名"
+                aria-label={t('chat.cancelRename')}
               >
                 <IconX size={14} />
               </button>
@@ -232,10 +234,10 @@ export function ChatConversationPage() {
               type="button"
               className="chat-conv-title"
               onClick={() => setEditingTitle(true)}
-              title="点击重命名"
+              title={t('chat.clickRename')}
               data-testid="chat-title"
             >
-              <span className="truncate">{conversation.title || '新对话'}</span>
+              <span className="truncate">{conversation.title || t('nav.newChat')}</span>
               <IconPencil size={13} />
             </button>
           )}
@@ -245,9 +247,9 @@ export function ChatConversationPage() {
               {selectedProfile?.name ?? 'ACP Agent'}
             </span>
             <span className="dot-sep" />
-            <span>{messages.length} 条消息</span>
+            <span>{t('chat.messageCount', { count: messages.length })}</span>
             <span className="dot-sep" />
-            <span>更新于 {formatRelativeTime(conversation.updatedAt)}</span>
+            <span>{t('settings.updated', { time: formatRelativeTime(conversation.updatedAt) })}</span>
           </div>
         </div>
 
@@ -258,20 +260,20 @@ export function ChatConversationPage() {
             onClick={() => void navigate({ to: '/chat' })}
             data-testid="chat-new"
           >
-            <IconPlus size={15} /> 新对话
+            <IconPlus size={15} /> {t('nav.newChat')}
           </button>
           <Menu position="bottom-end" offset={6} withinPortal transitionProps={{ transition: 'pop', duration: 120 }}>
             <Menu.Target>
-              <button type="button" className="icon-btn" aria-label="对话操作">
+              <button type="button" className="icon-btn" aria-label={t('chat.actions')}>
                 <IconDots size={18} />
               </button>
             </Menu.Target>
             <Menu.Dropdown>
               <Menu.Item leftSection={<IconPencil size={15} />} onClick={() => setEditingTitle(true)}>
-                重命名
+                {t('chat.rename')}
               </Menu.Item>
               <Menu.Item color="red" leftSection={<IconTrash size={15} />} onClick={removeConversation}>
-                删除对话
+                {t('chat.delete')}
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
@@ -291,8 +293,8 @@ export function ChatConversationPage() {
             <span className="chat-conv-empty-icon" style={{ background: selectedAccent.bg, color: selectedAccent.fg }}>
               <IconMessage2 size={22} />
             </span>
-            <h3>这段对话还没有消息</h3>
-            <p>在下方输入你的第一个问题，或者把文件拖进输入框。</p>
+            <h3>{t('chat.noMessages')}</h3>
+            <p>{t('chat.askFirst')}</p>
           </div>
         }
       />
@@ -319,7 +321,7 @@ export function ChatConversationPage() {
           onSelectModel={picker.selectModel}
           onSelectWeight={picker.selectWeight}
           onPrepareProfile={(id) => void picker.prepareProfile(id)}
-          placeholder="继续对话…"
+          placeholder={t('chat.continue')}
           autoFocus
           testId="chat-composer"
         />

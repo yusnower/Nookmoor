@@ -756,6 +756,29 @@ pub fn create_task(
     Ok(snapshot_data)
 }
 
+// A follow-up may steer the current turn. Only clear the per-turn snapshot
+// when queuing a new turn, leaving prior assistant messages untouched.
+fn queue_task_if_idle(task: &mut Task, active: bool, model_id: &str) {
+    if active {
+        return;
+    }
+    task.status = "queued".to_string();
+    task.result.clear();
+    task.error = None;
+    task.stop_reason = None;
+    task.duration_ms = None;
+    task.usage = None;
+    task.steps.clear();
+    task.plan.clear();
+    task.subagents.clear();
+    task.pending_permission = None;
+    task.permission_history.clear();
+    task.started_at = None;
+    task.finished_at = None;
+    task.agent_name = None;
+    task.model_id = model_id.to_owned();
+}
+
 #[tauri::command]
 pub fn send_task_message(
     app: AppHandle,
@@ -793,22 +816,7 @@ pub fn send_task_message(
         };
         let meta_prefs = meta_for_profile(base_meta, &profile, &Some(overrides.clone()));
         let task = data.tasks.iter_mut().find(|t| t.id == task_id).unwrap();
-        if !active {
-            task.status = "queued".to_string();
-            task.result.clear();
-            task.error = None;
-            task.stop_reason = None;
-            task.duration_ms = None;
-            task.usage = None;
-            task.steps.clear();
-            task.plan.clear();
-            task.pending_permission = None;
-            task.permission_history.clear();
-            task.started_at = None;
-            task.finished_at = None;
-            task.agent_name = None;
-            task.model_id = profile.id.clone();
-        }
+        queue_task_if_idle(task, active, &profile.id);
         task.meta = Some(meta_prefs.clone());
         task.updated_at = now.clone();
         task.messages.push(ChatMessage {
@@ -1270,6 +1278,33 @@ mod tests {
             created_at: String::new(),
             updated_at: String::new(),
         }
+    }
+
+    #[test]
+    fn child_counts_reset_on_queue_but_not_during_steering_or_in_history() {
+        let child = ChildAgent { id: "worker".into(), status: "running".into(), ..Default::default() };
+        let mut task = Task {
+            status: "running".into(),
+            subagents: vec![child],
+            ..Default::default()
+        };
+        queue_task_if_idle(&mut task, true, "agent");
+        assert_eq!(task.status, "running");
+        assert_eq!(task.subagents[0].id, "worker");
+
+        task.status = "review".into();
+        task.subagents[0].status = "done".into();
+        task.messages.push(ChatMessage {
+            role: "assistant".into(),
+            subagents: Some(task.subagents.clone()),
+            ..Default::default()
+        });
+        queue_task_if_idle(&mut task, false, "agent");
+        assert_eq!(task.status, "queued");
+        assert!(task.subagents.is_empty());
+        let previous = task.messages[0].subagents.as_ref().unwrap();
+        assert_eq!(previous[0].id, "worker");
+        assert_eq!(previous[0].status, "done");
     }
 
     #[test]

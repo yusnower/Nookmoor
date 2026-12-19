@@ -15,7 +15,7 @@
   flex-direction: column;
   overflow: hidden;
   background:
-    radial-gradient(1100px 460px at 88% -12%, rgba(201, 242, 107, 0.17), transparent 62%),
+    radial-gradient(1100px 460px at 88% -12%, var(--app-glow), transparent 62%),
     radial-gradient(900px 520px at 2% 112%, rgba(238, 132, 85, 0.065), transparent 60%),
     var(--paper);
 }
@@ -105,7 +105,7 @@
   gap: 12px;
   max-width: 440px;
   padding: 28px 30px;
-  background: var(--white);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -611,7 +611,7 @@
 .side-quota-name {
   font-size: 12px;
   font-weight: 750;
-  color: var(--ink-900);
+  color: var(--heading);
 }
 
 .side-quota-meters {
@@ -701,4 +701,18 @@
 .bot-avatar-activity.running {
   box-shadow: 0 0 0 3px rgba(201, 242, 107, 0.22);
   animation: pulse-soft 1.4s ease-in-out infinite;
+}
+
+:root[data-mantine-color-scheme='dark'] .sidebar {
+  background: radial-gradient(380px 280px at 0 0, rgba(201, 242, 107, 0.07), transparent 70%), #0d1410;
+  border-right-color: #2c3931;
+}
+
+:root[data-mantine-color-scheme='dark'] .loading-bar::after {
+  background: var(--lime-400);
+}
+
+.side-quota-pop {
+  background: var(--panel) !important;
+  color: var(--text);
 }

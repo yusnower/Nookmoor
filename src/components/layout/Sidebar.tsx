@@ -1,3 +1,4 @@
+import { formatNumber, formatPercent, useI18n } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -59,6 +60,7 @@ function BotNavItem({ bot, active, tab, tasks, drafts }: {
   tasks: Task[];
   drafts: StreamState['drafts'];
 }) {
+  const { t } = useI18n();
   const activity = activityForBot(bot.id, tasks, drafts);
   const waitApproval = activity === 'approval';
   return (
@@ -78,15 +80,16 @@ function BotNavItem({ bot, active, tab, tasks, drafts }: {
         </span>
       </span>
       {waitApproval ? (
-        <span className="side-bot-flag approval">待确认</span>
+        <span className="side-bot-flag approval">{t('status.approval')}</span>
       ) : activity === 'running' ? (
-        <span className="side-bot-pulse" aria-label="执行中" />
+        <span className="side-bot-pulse" aria-label={t('status.executing')} />
       ) : null}
     </Link>
   );
 }
 
 export function Sidebar({ data }: SidebarProps) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
@@ -143,7 +146,7 @@ export function Sidebar({ data }: SidebarProps) {
       <div className="sidebar-drag" data-tauri-drag-region />
 
       <div className="sidebar-brand">
-        <Link to="/bots" className="brand-link" aria-label="Nookmoor 首页">
+        <Link to="/bots" className="brand-link" aria-label={t('nav.home')}>
           <BrandMark size={34} />
           <span className="brand-word">Nookmoor</span>
         </Link>
@@ -154,14 +157,14 @@ export function Sidebar({ data }: SidebarProps) {
         <section className="side-section">
           <div className="side-section-head">
             <Link to="/bots" className={cn('side-section-title', botsActive && 'active')}>
-              Bots
-              <span className="side-count">{data.bots.length}</span>
+              {t('nav.bots')}
+              <span className="side-count">{formatNumber(data.bots.length)}</span>
             </Link>
-            <Tooltip label="新建 Bot" position="right" withArrow={false} offset={8}>
+            <Tooltip label={t('bot.new')} position="right" withArrow={false} offset={8}>
               <button
                 type="button"
                 className="side-add"
-                aria-label="新建 Bot"
+                aria-label={t('bot.new')}
                 data-testid="new-bot-button"
                 onClick={() => uiActions.openBotModal()}
               >
@@ -183,7 +186,7 @@ export function Sidebar({ data }: SidebarProps) {
             ))}
             {data.bots.length === 0 ? (
               <button type="button" className="side-empty-action" onClick={() => uiActions.openBotModal()}>
-                <IconPlus size={14} /> 创建第一个 Bot
+                <IconPlus size={14} /> {t('nav.create')}
               </button>
             ) : null}
           </div>
@@ -193,14 +196,14 @@ export function Sidebar({ data }: SidebarProps) {
         <section className="side-section side-chats-section">
           <div className="side-section-head">
             <Link to="/chat" className={cn('side-section-title', chatActive && 'active')}>
-              对话
-              <span className="side-count">{data.conversations.length}</span>
+              {t('nav.chats')}
+              <span className="side-count">{formatNumber(data.conversations.length)}</span>
             </Link>
-            <Tooltip label="新对话" position="right" withArrow={false} offset={8}>
+            <Tooltip label={t('nav.newChat')} position="right" withArrow={false} offset={8}>
               <button
                 type="button"
                 className="side-add"
-                aria-label="新对话"
+                aria-label={t('nav.newChat')}
                 onClick={() => navigate({ to: '/chat' })}
               >
                 <IconPlus size={15} stroke={2.2} />
@@ -222,9 +225,9 @@ export function Sidebar({ data }: SidebarProps) {
                   <span className={cn('side-chat-glyph', streaming && 'streaming')}>
                     {streaming ? <IconSparkles size={14} /> : <IconMessage2 size={14} />}
                   </span>
-                  <span className="side-chat-title truncate">{conv.title || '新对话'}</span>
+                  <span className="side-chat-title truncate">{conv.title || t('nav.newChat')}</span>
                   {streaming ? (
-                    <span className="side-chat-live" aria-label="生成中" />
+                    <span className="side-chat-live" aria-label={t('nav.generating')} />
                   ) : (
                     <span className="side-chat-time">{formatRelativeTime(conv.updatedAt)}</span>
                   )}
@@ -233,7 +236,7 @@ export function Sidebar({ data }: SidebarProps) {
             })}
             {data.conversations.length === 0 ? (
               <button type="button" className="side-empty-action" onClick={() => navigate({ to: '/chat' })}>
-                <IconPlus size={14} /> 开始一段新对话
+                <IconPlus size={14} /> {t('nav.startChat')}
               </button>
             ) : null}
           </div>
@@ -244,7 +247,7 @@ export function Sidebar({ data }: SidebarProps) {
         <div className="side-foot-row">
           <Link to="/settings" search={{ tab: 'models' }} className={cn('side-settings', settingsActive && 'active')}>
             <IconSettings size={17} stroke={1.8} />
-            <span>设置</span>
+            <span>{t('nav.settings')}</span>
           </Link>
           <Popover
             opened={quotaOpen}
@@ -261,7 +264,7 @@ export function Sidebar({ data }: SidebarProps) {
                 type="button"
                 className={cn('side-quota-btn', quotaOpen && 'active')}
                 onClick={() => setQuotaOpen((open) => !open)}
-                aria-label="查看各 Agent 额度"
+                aria-label={t('nav.quotas')}
                 data-testid="sidebar-quota-button"
               >
                 {anyQuotaRefreshing ? (
@@ -269,7 +272,7 @@ export function Sidebar({ data }: SidebarProps) {
                 ) : (
                   <IconChartBar size={14} />
                 )}
-                <span>额度</span>
+                <span>{t('quota.title')}</span>
               </button>
             </Popover.Target>
             <Popover.Dropdown className="side-quota-pop" data-testid="sidebar-quota-popover">
@@ -297,7 +300,7 @@ export function Sidebar({ data }: SidebarProps) {
                                 const percent = meterPercent(meter);
                                 const label =
                                   percent != null
-                                    ? `${quotaWindowLabel(meter)} ${Math.round(percent)}%`
+                                    ? `${quotaWindowLabel(meter)} ${formatPercent(percent)}`
                                     : formatQuotaAmount(meter) ?? quotaMeterLabel(meter);
                                 const tone =
                                   meter.status === 'exceeded' || pool.state === 'exhausted' || (percent ?? 0) >= 100
@@ -309,7 +312,7 @@ export function Sidebar({ data }: SidebarProps) {
                                   <span
                                     key={meter.meterId}
                                     className={cn('side-quota-meter', tone)}
-                                    title={`${quotaMeterLabel(meter)}${percent != null ? ` · 已用 ${Math.round(percent)}%` : ''}`}
+                                    title={`${quotaMeterLabel(meter)}${percent != null ? t('nav.used', { percent: Math.round(percent) }) : ''}`}
                                   >
                                     {label}
                                   </span>
@@ -319,7 +322,7 @@ export function Sidebar({ data }: SidebarProps) {
                           ))
                         ) : (
                           <span className="side-quota-empty">
-                            {refreshing ? '读取中…' : '暂无额度'}
+                            {refreshing ? t('nav.reading') : t('nav.noQuota')}
                           </span>
                         )}
                       </div>

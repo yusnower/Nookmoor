@@ -1,3 +1,4 @@
+import { useI18n } from '../../lib/i18n';
 import { IconFile, IconFileText, IconPhoto, IconX } from '@tabler/icons-react';
 import type { Attachment } from '../../types';
 import { cn, formatFileSize } from '../../lib/format';
@@ -11,6 +12,7 @@ export function AttachmentChip({
   onRemove?: (id: string) => void;
   tone?: 'light' | 'on-dark';
 }) {
+  const { t } = useI18n();
   const icon =
     attachment.kind === 'image' ? (
       <IconPhoto size={15} />
@@ -37,7 +39,7 @@ export function AttachmentChip({
         <button
           type="button"
           className="att-remove"
-          aria-label={`移除附件 ${attachment.name}`}
+          aria-label={t('attachment.remove', { name: attachment.name })}
           onClick={(e) => {
             e.stopPropagation();
             onRemove(attachment.id);

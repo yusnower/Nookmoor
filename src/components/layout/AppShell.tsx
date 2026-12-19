@@ -1,3 +1,4 @@
+import { errorMessage, useI18n } from '../../lib/i18n';
 import { useEffect } from 'react';
 import { Outlet } from '@tanstack/react-router';
 import { IconRefresh } from '@tabler/icons-react';
@@ -12,6 +13,7 @@ import { ModelFormModal } from '../settings/ModelFormModal';
 import { ConfirmDialog } from '../ConfirmDialog';
 
 export function AppShell() {
+  const { t } = useI18n();
   const { data, isLoading, isError, error, refetch } = useAppData();
   useAcpEventSync();
 
@@ -25,7 +27,7 @@ export function AppShell() {
         <BrandMark size={54} />
         <div className="app-loading-copy">
           <strong>Nookmoor</strong>
-          <span>正在整理你的 Bots 与项目记忆…</span>
+          <span>{t('shell.loading')}</span>
         </div>
         <div className="loading-bar" />
       </div>
@@ -37,10 +39,10 @@ export function AppShell() {
       <div className="app-error">
         <div className="app-error-card">
           <BrandMark size={44} />
-          <h2>无法载入 Nookmoor 数据</h2>
-          <p>{error instanceof Error ? error.message : String(error ?? '未知错误')}</p>
+          <h2>{t('shell.failed')}</h2>
+          <p>{error ? errorMessage(error) : t('common.unknownError')}</p>
           <button type="button" className="btn btn-ink" onClick={() => void refetch()}>
-            <IconRefresh size={16} /> 重新载入
+            <IconRefresh size={16} /> {t('common.reload')}
           </button>
         </div>
       </div>

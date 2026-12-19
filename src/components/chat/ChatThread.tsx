@@ -1,3 +1,4 @@
+import { useI18n } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { IconArrowDown } from '@tabler/icons-react';
 import type { AccentKey, AcpTarget, Bot, ChatMessage } from '../../types';
@@ -28,6 +29,7 @@ export function ChatThread({
   emptyState,
   className,
 }: ChatThreadProps) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const prevCountRef = useRef(messages.length);
@@ -115,7 +117,7 @@ export function ChatThread({
           type="button"
           className="chat-jump-btn fade-in"
           onClick={() => scrollToBottom('smooth')}
-          aria-label="回到底部"
+          aria-label={t('chat.toBottom')}
         >
           <IconArrowDown size={16} />
         </button>

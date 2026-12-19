@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Modal } from '@mantine/core';
@@ -5,6 +6,7 @@ import { IconAlertTriangle, IconLoader2 } from '@tabler/icons-react';
 import { uiActions, uiStore } from '../lib/uiStore';
 
 export function ConfirmDialog() {
+  const { t } = useI18n();
   const confirm = useSelector(uiStore, (s) => s.confirm);
   const [busy, setBusy] = useState(false);
 
@@ -40,11 +42,11 @@ export function ConfirmDialog() {
         <span className={`confirm-icon ${danger ? 'danger' : ''}`}>
           <IconAlertTriangle size={20} />
         </span>
-        <h3>{confirm.title}</h3>
-        <p>{confirm.message}</p>
+        <h3>{confirm.title()}</h3>
+        <p>{confirm.message()}</p>
         <div className="confirm-actions">
           <button type="button" className="btn btn-soft" onClick={() => uiActions.closeConfirm()} disabled={busy}>
-            {confirm.cancelLabel ?? '取消'}
+            {confirm.cancelLabel?.() ?? t('common.cancel')}
           </button>
           <button
             type="button"
@@ -54,7 +56,7 @@ export function ConfirmDialog() {
             data-testid="confirm-ok"
           >
             {busy ? <IconLoader2 size={15} className="spin" /> : null}
-            {confirm.confirmLabel ?? '确认'}
+            {confirm.confirmLabel?.() ?? t('common.confirm')}
           </button>
         </div>
       </div>

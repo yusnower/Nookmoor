@@ -4,7 +4,7 @@ import { TASK_FILTERS, taskMatchesFilter } from './taskFilters';
 
 describe('task filters', () => {
   it('defaults to unfinished tasks and excludes only done', () => {
-    expect(TASK_FILTERS[0]).toEqual({ key: 'unfinished', label: '未完成' });
+    expect(TASK_FILTERS[0]).toEqual({ key: 'unfinished', label: 'Unfinished' });
     expect(taskMatchesFilter('done', 'unfinished')).toBe(false);
     for (const status of ['queued', 'running', 'waiting_approval', 'review', 'error', 'cancelled'] as const) {
       expect(taskMatchesFilter(status, 'unfinished')).toBe(true);
