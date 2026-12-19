@@ -4,6 +4,7 @@ import { MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { router } from './router';
 import { theme } from './theme';
+import { appearanceManager } from './lib/appearance';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,7 +17,7 @@ export const queryClient = new QueryClient({
 
 export default function App() {
   return (
-    <MantineProvider theme={theme} defaultColorScheme="light" forceColorScheme="light">
+    <MantineProvider theme={theme} defaultColorScheme="auto" colorSchemeManager={appearanceManager}>
       <QueryClientProvider client={queryClient}>
         <Notifications position="bottom-right" limit={3} autoClose={3800} />
         <RouterProvider router={router} />

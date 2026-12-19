@@ -57,10 +57,10 @@ describe('usage aggregation', () => {
   });
 
   it('formats local usage totals', () => {
-    expect(formatUsageTotals({ requests: 0, inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, thoughtTokens: 0, totalTokens: 0 })).toBe('暂无请求');
+    expect(formatUsageTotals({ requests: 0, inputTokens: 0, outputTokens: 0, cachedReadTokens: 0, thoughtTokens: 0, totalTokens: 0 })).toBe('No requests yet');
     expect(
       formatUsageTotals({ requests: 3, inputTokens: 12_000, outputTokens: 2_000, cachedReadTokens: 0, thoughtTokens: 0, totalTokens: 14_000 }),
-    ).toBe('14k tokens · 3 次请求');
+    ).toBe('14k tokens · Requests: 3');
   });
 });
 
@@ -75,9 +75,9 @@ describe('quota meter helpers', () => {
   };
 
   it('parses ACP window durations and labels', () => {
-    expect(quotaWindowLabel(meter)).toBe('5 小时');
-    expect(quotaWindowLabel({ meterId: 'w', window: 'P7D', label: 'Weekly limit' })).toBe('周');
-    expect(quotaWindowLabel({ meterId: 'm', window: 'P1M' })).toBe('月');
+    expect(quotaWindowLabel(meter)).toBe('5h');
+    expect(quotaWindowLabel({ meterId: 'w', window: 'P7D', label: 'Weekly limit' })).toBe('Week');
+    expect(quotaWindowLabel({ meterId: 'm', window: 'P1M' })).toBe('Month');
     expect(quotaWindowLabel({ meterId: 'custom', label: 'Custom pool' })).toBe('Custom pool');
     expect(quotaMeterLabel(meter)).toBe('5-hour limit');
   });
@@ -91,10 +91,10 @@ describe('quota meter helpers', () => {
 
   it('formats quota amounts, resets and flattens pools', () => {
     expect(formatQuotaAmount({ meterId: 'x', used: 5, limit: 20, unit: 'USD' })).toBe('5 / 20 USD');
-    expect(formatQuotaAmount({ meterId: 'x', remaining: 12.5, unit: 'credits' })).toBe('剩余 12.5 credits');
+    expect(formatQuotaAmount({ meterId: 'x', remaining: 12.5, unit: 'credits' })).toBe('12.5 credits left');
     const reset = formatResetAt('2026-12-17T14:00:00.000Z', Date.parse('2026-12-17T12:00:00.000Z'));
-    expect(reset).toBe('2 小时后重置');
-    expect(formatResetAt('2026-12-17T11:00:00.000Z', Date.parse('2026-12-17T12:00:00.000Z'))).toBe('即将重置');
+    expect(reset).toBe('Resets in 2h');
+    expect(formatResetAt('2026-12-17T11:00:00.000Z', Date.parse('2026-12-17T12:00:00.000Z'))).toBe('Resets soon');
     const flat = flattenQuotaMeters([
       { poolId: 'p', meters: [meter, { meterId: 'secondary', label: 'Weekly limit' }] },
     ]);

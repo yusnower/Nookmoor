@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { AccentKey } from '../types';
 
 export interface AccentTokens {
@@ -17,7 +18,7 @@ export interface AccentTokens {
 export const ACCENTS: Record<AccentKey, AccentTokens> = {
   lime: {
     key: 'lime',
-    label: '青柠',
+    get label() { return t('color.lime'); },
     bg: '#DDF58B',
     fg: '#20301A',
     solid: '#9CCB2F',
@@ -26,7 +27,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   coral: {
     key: 'coral',
-    label: '珊瑚',
+    get label() { return t('color.coral'); },
     bg: '#FFD8C4',
     fg: '#6E2F18',
     solid: '#EE8455',
@@ -35,7 +36,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   sky: {
     key: 'sky',
-    label: '天青',
+    get label() { return t('color.sky'); },
     bg: '#CFE4FF',
     fg: '#1C3D66',
     solid: '#5B9BE6',
@@ -44,7 +45,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   violet: {
     key: 'violet',
-    label: '鸢尾',
+    get label() { return t('color.violet'); },
     bg: '#E2D7FF',
     fg: '#3D2A73',
     solid: '#8B72DD',
@@ -53,7 +54,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   amber: {
     key: 'amber',
-    label: '琥珀',
+    get label() { return t('color.amber'); },
     bg: '#FFE8A8',
     fg: '#5D4107',
     solid: '#E4AE3A',
@@ -62,7 +63,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   rose: {
     key: 'rose',
-    label: '玫瑰',
+    get label() { return t('color.rose'); },
     bg: '#FFD4DE',
     fg: '#6D2438',
     solid: '#E47C97',
@@ -71,7 +72,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   teal: {
     key: 'teal',
-    label: '松石',
+    get label() { return t('color.teal'); },
     bg: '#C4F0E8',
     fg: '#13473F',
     solid: '#43B5A2',
@@ -80,7 +81,7 @@ export const ACCENTS: Record<AccentKey, AccentTokens> = {
   },
   ink: {
     key: 'ink',
-    label: '墨黑',
+    get label() { return t('color.ink'); },
     bg: '#2A3A31',
     fg: '#EAF6C8',
     solid: '#5C7466',

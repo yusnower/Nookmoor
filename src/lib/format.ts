@@ -1,3 +1,4 @@
+import { t, getLocale, formatNumber } from './i18n';
 import clsx, { type ClassValue } from 'clsx';
 import type { UsageInfo } from '../types';
 
@@ -33,49 +34,45 @@ export function shortenPath(path: string): string {
 export function formatRelativeTime(iso?: string | null): string {
   if (!iso) return '';
   const date = new Date(iso);
-  const t = date.getTime();
-  if (Number.isNaN(t)) return '';
-  const diff = Date.now() - t;
+  const diff = date.getTime() - Date.now();
+  if (!Number.isFinite(diff)) return '';
   const abs = Math.abs(diff);
-  const future = diff < 0;
-  if (abs < 45_000) return future ? '马上' : '刚刚';
+  if (abs < 45_000) return diff > 0 ? t('time.soon') : t('time.now');
+  const intl = new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' });
   const minutes = Math.round(abs / 60_000);
-  if (minutes < 60) return future ? `${minutes} 分钟后` : `${minutes} 分钟前`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return future ? `${hours} 小时后` : `${hours} 小时前`;
-  const days = Math.round(hours / 24);
-  if (days === 1) return future ? '明天' : '昨天';
-  if (days < 7) return future ? `${days} 天后` : `${days} 天前`;
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return sameYear
-    ? `${date.getMonth() + 1}月${date.getDate()}日`
-    : `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  if (minutes < 60) return intl.format(Math.sign(diff) * minutes, 'minute');
+  const hours = Math.round(abs / 3_600_000);
+  if (hours < 24) return intl.format(Math.sign(diff) * hours, 'hour');
+  const days = Math.round(abs / 86_400_000);
+  if (days < 7) return intl.format(Math.sign(diff) * days, 'day');
+  return date.toLocaleDateString(getLocale(), {
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 export function formatClock(iso?: string | null): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const date = new Date(iso ?? '');
+  if (!Number.isFinite(date.getTime())) return '';
+  return date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateTime(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${y}-${m}-${day} ${hh}:${mm}`;
+  const date = new Date(iso ?? '');
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+export function decimal(value: number, digits: number): string {
+  return formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function formatDuration(ms?: number | null): string {
   if (ms == null || Number.isNaN(ms)) return '';
   if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`;
   const seconds = ms / 1000;
-  if (seconds < 60) return `${seconds < 10 ? seconds.toFixed(1) : Math.round(seconds)}s`;
+  if (seconds < 60) return `${seconds < 10 ? decimal(seconds, 1) : Math.round(seconds)}s`;
   const mins = Math.floor(seconds / 60);
   const rest = Math.round(seconds % 60);
   return `${mins}m ${rest}s`;
@@ -89,16 +86,16 @@ export function formatTokens(usage?: UsageInfo | null): string | null {
       ? (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0)
       : null);
   if (total == null || Number.isNaN(total)) return null;
-  if (total >= 1_000_000) return `${(total / 1_000_000).toFixed(1)}M tokens`;
-  if (total >= 1000) return `${(total / 1000).toFixed(total >= 10_000 ? 0 : 1)}k tokens`;
+  if (total >= 1_000_000) return `${decimal(total / 1_000_000, 1)}M tokens`;
+  if (total >= 1000) return `${decimal(total / 1000, total >= 10_000 ? 0 : 1)}k tokens`;
   return `${total} tokens`;
 }
 
 export function formatFileSize(bytes?: number | null): string {
   if (bytes == null) return '';
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${decimal(bytes / 1024, bytes < 10 * 1024 ? 1 : 0)} KB`;
+  return `${decimal(bytes / (1024 * 1024), 1)} MB`;
 }
 
 export function truncate(text: string, max: number): string {
@@ -107,7 +104,7 @@ export function truncate(text: string, max: number): string {
   return `${clean.slice(0, max).trimEnd()}…`;
 }
 
-export function makeTitle(prompt: string, fallback = '新对话'): string {
+export function makeTitle(prompt: string, fallback = t('nav.newChat')): string {
   const firstLine = prompt
     .split('\n')
     .map((line) => line.trim())
@@ -119,7 +116,7 @@ export function makeTitle(prompt: string, fallback = '新对话'): string {
 
 export function stripMarkdown(md: string): string {
   return md
-    .replace(/```[\s\S]*?```/g, ' [代码] ')
+    .replace(/```[\s\S]*?```/g, t('code.placeholder'))
     .replace(/`([^`]+)`/g, '$1')
     .replace(/!\[[^\]]*]\([^)]*\)/g, '')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')

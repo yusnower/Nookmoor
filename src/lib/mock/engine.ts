@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type {
   AcpEvent,
   AcpTarget,
@@ -380,8 +381,8 @@ class MockEngine implements Bridge {
 
   async saveBot(bot: Bot): Promise<AppData> {
     const now = nowIso();
-    if (!bot.name.trim()) throw new Error('请填写 Bot 名称');
-    if (!bot.projectPath.trim()) throw new Error('请选择一个本地项目目录作为 Bot 的记忆');
+    if (!bot.name.trim()) throw new Error(t('error.botName'));
+    if (!bot.projectPath.trim()) throw new Error(t('error.botProject'));
     const existing = this.data.bots.find((b) => b.id === bot.id);
     const next: Bot = {
       ...bot,
@@ -426,8 +427,8 @@ class MockEngine implements Bridge {
 
   async saveProfile(profile: AgentProfile): Promise<AppData> {
     const now = nowIso();
-    if (!profile.name.trim()) throw new Error('请填写模型名称');
-    if (!profile.command.trim()) throw new Error('请填写 ACP 启动命令');
+    if (!profile.name.trim()) throw new Error(t('error.modelName'));
+    if (!profile.command.trim()) throw new Error(t('error.agentCommand'));
     const existing = this.data.profiles.find((p) => p.id === profile.id);
     const command = profile.command.trim();
     const args = profile.args.map((a) => a.trim()).filter(Boolean);
@@ -494,7 +495,7 @@ class MockEngine implements Bridge {
   }
 
   async deleteProfile(id: string): Promise<AppData> {
-    if (this.data.profiles.length <= 1) throw new Error('至少需要保留一个模型代理');
+    if (this.data.profiles.length <= 1) throw new Error(t('error.lastModel'));
     this.data.profiles = this.data.profiles.filter((p) => p.id !== id);
     delete this.data.profileQuotas[id];
     const fallback = this.profileFor(this.data.settings.defaultModelId);
@@ -513,7 +514,7 @@ class MockEngine implements Bridge {
       return {
         ok: false,
         durationMs: 12,
-        error: '未填写 ACP 启动命令',
+        error: t('error.emptyCommand'),
         stderrTail: null,
       };
     }
@@ -539,7 +540,7 @@ class MockEngine implements Bridge {
 
   async prepareProfile(profileId: string): Promise<AppData> {
     const profile = this.data.profiles.find((p) => p.id === profileId);
-    if (!profile) throw new Error('模型代理不存在');
+    if (!profile) throw new Error(t('error.noModel'));
     await wait(120);
     if (!metaHasModelChoices(profile.cachedMeta)) {
       profile.cachedMeta = {
@@ -555,10 +556,10 @@ class MockEngine implements Bridge {
 
   async refreshProfileQuota(profileId: string): Promise<AppData> {
     const profile = this.data.profiles.find((p) => p.id === profileId);
-    if (!profile) throw new Error('模型代理不存在');
+    if (!profile) throw new Error(t('error.noModel'));
     await wait(180);
     const quota = demoQuotaFor(profileId);
-    if (!quota) throw new Error('该 Agent 暂未提供账户额度信息，请确认对应 CLI 已登录并支持 /usage');
+    if (!quota) throw new Error(t('error.noQuota'));
     this.data.profileQuotas = { ...this.data.profileQuotas, [profileId]: quota };
     this.persist();
     return this.snapshot();
@@ -636,8 +637,8 @@ class MockEngine implements Bridge {
     configOverrides?: ConfigOverrides,
   ): Promise<AppData> {
     const conv = this.data.conversations.find((c) => c.id === conversationId);
-    if (!conv) throw new Error('对话不存在');
-    if (!text.trim() && attachments.length === 0) throw new Error('消息不能为空');
+    if (!conv) throw new Error(t('error.noChat'));
+    if (!text.trim() && attachments.length === 0) throw new Error(t('error.noMessage'));
     const profile = this.profileFor(profileId);
     const now = nowIso();
     const userMessage: ChatMessage = {
@@ -652,7 +653,7 @@ class MockEngine implements Bridge {
     conv.modelId = profile.id;
     conv.meta = this.metaForProfile(baseMeta, profile, configOverrides);
     conv.updatedAt = now;
-    if (!conv.title || conv.title === '新对话') conv.title = makeTitle(text, '附件对话');
+    if (!conv.title || conv.title === t('nav.newChat')) conv.title = makeTitle(text, t('chat.attachmentsTitle'));
     this.persist();
     const data = this.snapshot();
     const target: AcpTarget = { kind: 'conversation', id: conversationId };
@@ -681,8 +682,8 @@ class MockEngine implements Bridge {
     configOverrides?: ConfigOverrides,
   ): Promise<AppData> {
     const bot = this.data.bots.find((b) => b.id === botId);
-    if (!bot) throw new Error('Bot 不存在');
-    if (!text.trim() && attachments.length === 0) throw new Error('消息不能为空');
+    if (!bot) throw new Error(t('error.noBot'));
+    if (!text.trim() && attachments.length === 0) throw new Error(t('error.noMessage'));
     const thread = this.ensureBotChat(botId);
     const now = nowIso();
     thread.messages.push({
@@ -732,8 +733,8 @@ class MockEngine implements Bridge {
 
   async createTask(input: CreateTaskInput): Promise<AppData> {
     const bot = this.data.bots.find((b) => b.id === input.botId);
-    if (!bot) throw new Error('Bot 不存在');
-    if (!input.prompt.trim()) throw new Error('请描述要执行的任务');
+    if (!bot) throw new Error(t('error.noBot'));
+    if (!input.prompt.trim()) throw new Error(t('error.noTaskPrompt'));
     const profile = this.profileFor(input.modelId ?? bot.modelId);
     const now = nowIso();
     const prompt = input.prompt.trim();
@@ -741,7 +742,7 @@ class MockEngine implements Bridge {
     const task: Task = {
       id: newId('task'),
       botId: bot.id,
-      title: makeTitle(prompt, '未命名任务'),
+      title: makeTitle(prompt, t('task.untitled')),
       prompt,
       messages: [{ id: newId('msg'), role: 'user', content: prompt, attachments, createdAt: now }],
       modelId: profile.id,
@@ -795,8 +796,8 @@ class MockEngine implements Bridge {
     configOverrides?: ConfigOverrides,
   ): Promise<AppData> {
     const task = this.data.tasks.find((t) => t.id === taskId);
-    if (!task) throw new Error('任务不存在');
-    if (!text.trim() && attachments.length === 0) throw new Error('消息不能为空');
+    if (!task) throw new Error(t('error.noTask'));
+    if (!text.trim() && attachments.length === 0) throw new Error(t('error.noMessage'));
     const profile = this.profileFor(profileId ?? task.modelId);
     const baseMeta = (task.modelId === profile.id ? task.meta : null) ?? profile.cachedMeta;
     const now = nowIso();
@@ -841,13 +842,13 @@ class MockEngine implements Bridge {
 
   async retryTask(taskId: string): Promise<AppData> {
     const task = this.data.tasks.find((t) => t.id === taskId);
-    if (!task) throw new Error('任务不存在');
+    if (!task) throw new Error(t('error.noTask'));
     return this.sendTaskMessage(taskId, task.prompt, task.attachments ?? [], task.modelId);
   }
 
   async completeTask(taskId: string): Promise<AppData> {
     const task = this.data.tasks.find((t) => t.id === taskId);
-    if (!task) throw new Error('任务不存在');
+    if (!task) throw new Error(t('error.noTask'));
     if (task.status === 'done') return this.snapshot();
     const wasReview = task.status === 'review';
     const now = nowIso();
@@ -1126,7 +1127,16 @@ class MockEngine implements Bridge {
       });
 
     return {
-      emit: (event) => this.emit(event),
+      emit: (event) => {
+        // Manual completion may end this run before its final response arrives.
+        // Preserve the current child snapshot just as the desktop runtime does.
+        if (event.type === 'subagents' && target.kind === 'task') {
+          if (this.active.get(run.key) !== run) return;
+          const task = this.data.tasks.find((t) => t.id === target.id);
+          if (task) task.subagents = structuredClone(event.subagents);
+        }
+        this.emit(event);
+      },
       isCancelled: () => run.cancelled,
       sleep,
       requestPermission: (toolCall: ToolCallPreview, options: PermissionOption[]) => {
@@ -1721,7 +1731,7 @@ class MockEngine implements Bridge {
   }
 
   async readLocalImage(_path: string): Promise<string> {
-    throw new Error('浏览器预览无法读取本地图片');
+    throw new Error(t('preview.noImage'));
   }
 }
 
@@ -1750,7 +1760,7 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onerror = () => reject(new Error(t('error.image')));
     reader.readAsDataURL(file);
   });
 }

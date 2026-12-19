@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { IconArrowLeft, IconFolderOpen } from '@tabler/icons-react';
 import { BotHeader } from '../components/bots/BotHeader';
@@ -7,6 +8,7 @@ import { useAppData } from '../lib/appData';
 import { cn } from '../lib/format';
 
 export function BotPage() {
+  const { t } = useI18n();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const navigate = useNavigate();
@@ -23,10 +25,10 @@ export function BotPage() {
         <div className="bot-missing-art">
           <IconFolderOpen size={26} />
         </div>
-        <h2>没有找到这个 Bot</h2>
-        <p>它可能已经被删除，或者链接不再有效。</p>
+        <h2>{t('bot.notFound')}</h2>
+        <p>{t('bot.missing')}</p>
         <button type="button" className="btn btn-ink" onClick={() => void navigate({ to: '/bots' })}>
-          <IconArrowLeft size={16} /> 返回 Bots
+          <IconArrowLeft size={16} /> {t('nav.backBots')}
         </button>
       </div>
     );

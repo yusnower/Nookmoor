@@ -1,3 +1,4 @@
+import { useI18n, errorMessage } from '../../lib/i18n';
 import { useState } from 'react';
 import { Tooltip } from '@mantine/core';
 import {
@@ -110,6 +111,7 @@ export function AssistantMessage({
   basePath,
   onAnswerPermission,
 }: AssistantMessageProps) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const tokens = formatTokens(usage);
   const duration = formatDuration(durationMs);
@@ -162,29 +164,29 @@ export function AssistantMessage({
             {streaming ? <span className="stream-caret" aria-hidden="true" /> : null}
           </div>
         ) : streaming && !permission ? (
-          <TypingDots label={steps?.length ? '正在整理结果…' : '正在思考…'} />
+          <TypingDots label={steps?.length ? t('task.collecting') : t('chat.thinking')} />
         ) : null}
 
         {status === 'error' ? (
           <div className="msg-error" data-testid="message-error">
             <IconAlertTriangle size={16} />
             <div>
-              <strong>执行出错</strong>
-              <p>{error || 'Agent 未能完成这次回复。'}</p>
+              <strong>{t('chat.error')}</strong>
+              <p>{error ? errorMessage(error) : t('chat.errorHint')}</p>
             </div>
           </div>
         ) : null}
 
         {status === 'cancelled' ? (
           <div className="msg-stopped">
-            <span className="msg-stopped-dot" /> 已停止生成
+            <span className="msg-stopped-dot" /> {t('chat.stopped')}
           </div>
         ) : null}
 
         {!streaming && hasText && status !== 'error' ? (
           <div className="msg-actions">
-            <Tooltip label={copied ? '已复制' : '复制回复'} withArrow={false} offset={6}>
-              <button type="button" className="msg-action-btn" onClick={() => void copy()} aria-label="复制回复">
+            <Tooltip label={copied ? t('common.copied') : t('chat.copyReply')} withArrow={false} offset={6}>
+              <button type="button" className="msg-action-btn" onClick={() => void copy()} aria-label={t('chat.copyReply')}>
                 {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
               </button>
             </Tooltip>

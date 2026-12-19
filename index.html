@@ -4,7 +4,19 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#16211c" />
+    <style>
+      html { background: #f4f1ea; color-scheme: light; }
+      html[data-mantine-color-scheme="dark"] { background: #131916; color-scheme: dark; }
+    </style>
+    <script>
+      // Match Mantine before modules and their CSS finish loading.
+      (() => {
+        let mode;
+        try { mode = localStorage.getItem('nookmoor.appearance'); } catch {}
+        const dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.mantineColorScheme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <title>Nookmoor · ACP Bot Workspace</title>
   </head>
   <body>

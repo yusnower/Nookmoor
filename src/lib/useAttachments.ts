@@ -1,12 +1,15 @@
-import { useCallback, useState } from 'react';
+import { t, errorMessage } from './i18n';
+import { useCallback } from 'react';
+import { useComposerInput, type ComposerKey } from './useComposerInput';
 import { notifications } from '@mantine/notifications';
 import type { Attachment } from '../types';
 import { bridge } from './bridge';
 
 const MAX_ATTACHMENTS = 8;
 
-export function useAttachments() {
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+export function useAttachments(key: ComposerKey) {
+  const input = useComposerInput(key);
+  const { setAttachments } = input;
 
   const append = useCallback((incoming: Attachment[]) => {
     if (incoming.length === 0) return;
@@ -18,14 +21,14 @@ export function useAttachments() {
       }
       if (prev.length + incoming.length > MAX_ATTACHMENTS) {
         notifications.show({
-          title: '附件数量已达上限',
-          message: `每次最多添加 ${MAX_ATTACHMENTS} 个附件。`,
+          title: t('attachment.limit'),
+          message: t('attachment.max', { count: MAX_ATTACHMENTS }),
           color: 'orange',
         });
       }
       return merged;
     });
-  }, []);
+  }, [setAttachments]);
 
   const addFromPicker = useCallback(async () => {
     try {
@@ -33,8 +36,8 @@ export function useAttachments() {
       append(picked);
     } catch (error) {
       notifications.show({
-        title: '添加附件失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('attachment.failed'),
+        message: errorMessage(error),
         color: 'red',
       });
     }
@@ -48,8 +51,8 @@ export function useAttachments() {
         append(prepared);
       } catch (error) {
         notifications.show({
-          title: '添加附件失败',
-          message: error instanceof Error ? error.message : String(error),
+          title: t('attachment.failed'),
+          message: errorMessage(error),
           color: 'red',
         });
       }
@@ -59,9 +62,9 @@ export function useAttachments() {
 
   const remove = useCallback((id: string) => {
     setAttachments((prev) => prev.filter((a) => a.id !== id));
-  }, []);
+  }, [setAttachments]);
 
-  const clear = useCallback(() => setAttachments([]), []);
+  const clear = useCallback(() => setAttachments([]), [setAttachments]);
 
-  return { attachments, addFromPicker, addFiles, remove, clear, setAttachments };
+  return { ...input, addFromPicker, addFiles, remove, clear };
 }

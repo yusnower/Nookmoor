@@ -1,3 +1,4 @@
+import { t, useI18n, Trans, errorMessage } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Modal, Switch } from '@mantine/core';
@@ -15,6 +16,7 @@ import {
 import type { AccentKey, AgentProfile, AgentTestResult } from '../../types';
 import { ACCENTS, ACCENT_KEYS } from '../../lib/accents';
 import { bridge } from '../../lib/bridge';
+import { useImeEnter } from '../../lib/useImeEnter';
 import { DEFAULT_MAX_CONCURRENT, profileMaxConcurrent, useAppData, useSetAppData } from '../../lib/appData';
 import { cn, formatDuration, newId, nowIso } from '../../lib/format';
 import { uiActions, uiStore } from '../../lib/uiStore';
@@ -34,7 +36,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'opencode',
     label: 'OpenCode',
     name: 'OpenCode',
-    description: '本地 OpenCode ACP 代理，适合代码理解、修改与项目级任务。',
+    get description() { return t('preset.opencode'); },
     command: 'opencode',
     args: ['acp'],
     accent: 'sky',
@@ -43,7 +45,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'codex',
     label: 'Codex',
     name: 'Codex',
-    description: '使用内置 Codex ACP 适配器驱动本机 Codex CLI（需已安装并登录 codex；需要网络代理时在下方填写）。',
+    get description() { return t('preset.codex'); },
     command: 'codex-acp',
     args: [],
     accent: 'lime',
@@ -52,7 +54,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'claude',
     label: 'Claude Code',
     name: 'Claude Code',
-    description: '通过官方 ACP 适配器调用 Claude Code（首次启动会由 npx 自动下载适配器）。',
+    get description() { return t('preset.claude'); },
     command: 'npx',
     args: ['-y', '@agentclientprotocol/claude-agent-acp'],
     accent: 'coral',
@@ -61,7 +63,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'gemini',
     label: 'Gemini CLI',
     name: 'Gemini CLI',
-    description: '使用 Gemini CLI 的原生 ACP 模式（gemini --acp）。',
+    get description() { return t('preset.gemini'); },
     command: 'gemini',
     args: ['--acp'],
     accent: 'violet',
@@ -70,7 +72,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'kimi',
     label: 'Kimi',
     name: 'Kimi Code',
-    description: '使用 Kimi Code 原生 ACP 模式（kimi acp，需已安装并登录 Kimi Code CLI）。',
+    get description() { return t('preset.kimi'); },
     command: 'kimi',
     args: ['acp'],
     accent: 'teal',
@@ -79,16 +81,16 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'minimax',
     label: 'MiniMax',
     name: 'MiniMax Code',
-    description: '使用 MiniMax Code 原生 ACP 模式（mcode acp，需已安装并登录 MiniMax Code）。',
+    get description() { return t('preset.minimax'); },
     command: 'mcode',
     args: ['acp'],
     accent: 'rose',
   },
   {
     key: 'antigravity',
-    label: '反重力',
-    name: '反重力',
-    description: '使用 Antigravity CLI 原生 ACP 模式（agy acp，需已安装并登录 Antigravity）。',
+    get label() { return t('preset.antigravityName'); },
+    get name() { return t('preset.antigravityName'); },
+    get description() { return t('preset.antigravity'); },
     command: 'agy',
     args: ['acp'],
     accent: 'ink',
@@ -97,7 +99,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'qwen',
     label: 'Qwen Code',
     name: 'Qwen Code',
-    description: '使用 Qwen Code 的 ACP 模式（需已安装 qwen CLI 并完成登录）。',
+    get description() { return t('preset.qwen'); },
     command: 'qwen',
     args: ['--acp'],
     accent: 'amber',
@@ -106,7 +108,7 @@ export const MODEL_PRESETS: Preset[] = [
     key: 'goose',
     label: 'Goose',
     name: 'Goose',
-    description: '通过 goose acp 子命令连接本地 Goose 代理。',
+    get description() { return t('preset.goose'); },
     command: 'goose',
     args: ['acp'],
     accent: 'rose',
@@ -143,6 +145,8 @@ const EMPTY_FORM: ProfileForm = {
 };
 
 export function ModelFormModal() {
+  const bindTextarea = useImeEnter();
+  const { t } = useI18n();
   const modal = useSelector(uiStore, (s) => s.profileModal);
   const { data } = useAppData();
   const setAppData = useSetAppData();
@@ -151,7 +155,7 @@ export function ModelFormModal() {
   const [form, setForm] = useState<ProfileForm>(EMPTY_FORM);
   const [isDefault, setIsDefault] = useState(false);
   const [presetKey, setPresetKey] = useState<string | null>(null);
-  const [errors, setErrors] = useState<{ name?: string; command?: string }>({});
+  const [errors, setErrors] = useState<{ name?: () => string; command?: () => string }>({});
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<AgentTestResult | null>(null);
   const [saving, setSaving] = useState(false);
@@ -227,9 +231,9 @@ export function ModelFormModal() {
   };
 
   const validate = (): boolean => {
-    const next: { name?: string; command?: string } = {};
-    if (!form.name.trim()) next.name = '填写一个便于识别的模型名称';
-    if (!form.command.trim()) next.command = '填写 ACP 启动命令，例如 opencode 或 npx';
+    const next: { name?: () => string; command?: () => string } = {};
+    if (!form.name.trim()) next.name = () => t('model.nameRequired');
+    if (!form.command.trim()) next.command = () => t('model.commandRequired');
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -237,7 +241,7 @@ export function ModelFormModal() {
   const runTest = async () => {
     if (testing) return;
     if (!form.command.trim()) {
-      setErrors((e) => ({ ...e, command: '先填写启动命令再测试连接' }));
+      setErrors((e) => ({ ...e, command: () => t('model.testRequired') }));
       return;
     }
     setTesting(true);
@@ -249,7 +253,7 @@ export function ModelFormModal() {
       setTestResult({
         ok: false,
         durationMs: 0,
-        error: error instanceof Error ? error.message : String(error),
+        error: errorMessage(error),
       });
     } finally {
       setTesting(false);
@@ -275,14 +279,14 @@ export function ModelFormModal() {
       setAppData(next);
       uiActions.closeProfileModal();
       notifications.show({
-        title: editing ? '模型代理已更新' : `${profile.name} 已添加`,
-        message: editing ? '新的启动配置会在下一次建立 ACP 会话时生效。' : '可以在对话或 Bot 设置中选择它了。',
+        title: editing ? t('model.updated') : t('model.added', { name: profile.name }),
+        message: editing ? t('model.nextSession') : t('model.pickHint'),
         color: 'green',
       });
     } catch (error) {
       notifications.show({
-        title: '保存模型失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('model.saveFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     } finally {
@@ -314,11 +318,11 @@ export function ModelFormModal() {
               <IconShieldCheck size={21} />
             </span>
             <div>
-              <h2>{editing ? `编辑 ${modal.profile?.name}` : '添加模型'}</h2>
-              <p>每个模型都是一个通过 ACP 协议（stdio JSON-RPC）连接的本地 Agent 代理</p>
+              <h2>{editing ? t('common.editNamed', { name: modal.profile?.name ?? '' }) : t('model.add')}</h2>
+              <p>{t('model.description')}</p>
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={() => uiActions.closeProfileModal()} aria-label="关闭">
+          <button type="button" className="icon-btn" onClick={() => uiActions.closeProfileModal()} aria-label={t('common.close')}>
             <IconX size={19} />
           </button>
         </header>
@@ -326,8 +330,8 @@ export function ModelFormModal() {
         <div className="form-modal-body">
           <div className="field-block">
             <div className="m-field-label">
-              从预设快速填充
-              <span className="field-label-note">会覆盖名称、命令与参数，不影响环境变量与代理</span>
+              {t('model.quickFill')}
+              <span className="field-label-note">{t('model.presetNote')}</span>
             </div>
             <div className="preset-row">
               {MODEL_PRESETS.map((preset) => {
@@ -353,7 +357,7 @@ export function ModelFormModal() {
           <div className="field-grid two">
             <div>
               <label className="m-field-label" htmlFor="profile-name">
-                模型名称 <span className="field-req">*</span>
+                {t('model.name')} <span className="field-req">*</span>
               </label>
               <input
                 id="profile-name"
@@ -363,15 +367,15 @@ export function ModelFormModal() {
                   patch({ name: e.target.value });
                   setPresetKey(null);
                 }}
-                placeholder="例如：Claude Code"
+                placeholder={t('model.nameExample')}
                 autoFocus
                 data-testid="profile-name-input"
               />
-              {errors.name ? <div className="field-error">{errors.name}</div> : null}
+              {errors.name ? <div className="field-error">{errors.name()}</div> : null}
             </div>
             <div>
-              <div className="m-field-label">标识色</div>
-              <div className="accent-row inline" role="radiogroup" aria-label="模型标识色">
+              <div className="m-field-label">{t('model.color')}</div>
+              <div className="accent-row inline" role="radiogroup" aria-label={t('model.modelColor')}>
                 {ACCENT_KEYS.map((key) => {
                   const a = ACCENTS[key];
                   return (
@@ -397,14 +401,14 @@ export function ModelFormModal() {
 
           <div className="field-block">
             <label className="m-field-label" htmlFor="profile-desc">
-              简介
+              {t('model.summary')}
             </label>
             <input
               id="profile-desc"
               className="m-input"
               value={form.description}
               onChange={(e) => patch({ description: e.target.value })}
-              placeholder="这个代理适合做什么？会在选择器里作为说明展示。"
+              placeholder={t('model.summaryHint')}
             />
           </div>
 
@@ -412,15 +416,15 @@ export function ModelFormModal() {
             <div className="acp-config-head">
               <span className="acp-config-badge">ACP</span>
               <div>
-                <strong>启动配置</strong>
-                <span>Nookmoor 会在需要时启动该进程，通过 stdin / stdout 交换 ACP JSON-RPC 消息</span>
+                <strong>{t('model.launch')}</strong>
+                <span>{t('model.launchInfo')}</span>
               </div>
             </div>
 
             <div className="field-grid two">
               <div>
                 <label className="m-field-label" htmlFor="profile-command">
-                  启动命令 <span className="field-req">*</span>
+                  {t('model.command')} <span className="field-req">*</span>
                 </label>
                 <input
                   id="profile-command"
@@ -434,14 +438,15 @@ export function ModelFormModal() {
                   spellCheck={false}
                   data-testid="profile-command-input"
                 />
-                {errors.command ? <div className="field-error">{errors.command}</div> : null}
+                {errors.command ? <div className="field-error">{errors.command()}</div> : null}
               </div>
               <div>
                 <label className="m-field-label" htmlFor="profile-args">
-                  启动参数
-                  <span className="field-label-note">每行一个参数</span>
+                  {t('model.args')}
+                  <span className="field-label-note">{t('model.onePerLine')}</span>
                 </label>
                 <textarea
+                  ref={bindTextarea}
                   id="profile-args"
                   className="m-input mono-input"
                   value={form.argsText}
@@ -458,37 +463,37 @@ export function ModelFormModal() {
 
             <div style={{ marginTop: 14 }}>
               <div className="m-field-label">
-                网络代理
-                <span className="field-label-note">仅对此模型进程生效</span>
+                {t('model.proxy')}
+                <span className="field-label-note">{t('model.proxyOnly')}</span>
               </div>
               <input
                 className="m-input mono-input"
                 value={form.proxy}
                 onChange={(e) => patch({ proxy: e.target.value })}
-                placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
+                placeholder={t('model.proxyExample')}
                 spellCheck={false}
                 data-testid="profile-proxy-input"
               />
               <div className="m-field-hint">
-                可选。填写后会自动注入 <span className="code-inline">HTTP_PROXY</span>{' '}
-                <span className="code-inline">HTTPS_PROXY</span>{' '}
-                <span className="code-inline">ALL_PROXY</span>（含小写变量）到该代理的运行环境。
+                <Trans id="model.proxyHint" values={{
+                  variables: <span className="code-inline">HTTP_PROXY HTTPS_PROXY ALL_PROXY</span>,
+                }} />
               </div>
             </div>
 
             <div style={{ marginTop: 14 }}>
               <div className="m-field-label">
-                环境变量
+                {t('model.env')}
                 <button
                   type="button"
                   className="link-btn"
                   onClick={() => patch({ env: [...form.env, { key: '', value: '' }] })}
                 >
-                  <IconPlus size={13} /> 添加变量
+                  <IconPlus size={13} /> {t('model.addEnv')}
                 </button>
               </div>
               {form.env.length === 0 ? (
-                <div className="env-empty">还没有环境变量。可以添加 API Key、Base URL 或代理认证等配置。</div>
+                <div className="env-empty">{t('model.noEnv')}</div>
               ) : (
                 <div className="env-list">
                   {form.env.map((row, index) => (
@@ -496,7 +501,7 @@ export function ModelFormModal() {
                       <input
                         className="m-input mono-input"
                         value={row.key}
-                        placeholder="变量名，例如 ANTHROPIC_API_KEY"
+                        placeholder={t('model.envName')}
                         spellCheck={false}
                         onChange={(e) => {
                           const next = form.env.map((r, i) => (i === index ? { ...r, key: e.target.value } : r));
@@ -506,7 +511,7 @@ export function ModelFormModal() {
                       <input
                         className="m-input mono-input"
                         value={row.value}
-                        placeholder="变量值"
+                        placeholder={t('model.envValue')}
                         spellCheck={false}
                         onChange={(e) => {
                           const next = form.env.map((r, i) => (i === index ? { ...r, value: e.target.value } : r));
@@ -516,7 +521,7 @@ export function ModelFormModal() {
                       <button
                         type="button"
                         className="icon-btn sm env-remove"
-                        aria-label="移除此环境变量"
+                        aria-label={t('model.removeEnv')}
                         onClick={() => patch({ env: form.env.filter((_, i) => i !== index) })}
                       >
                         <IconTrash size={15} />
@@ -537,8 +542,8 @@ export function ModelFormModal() {
                 color="moss"
               />
               <span>
-                <strong>启用此模型</strong>
-                <small>停用后不会出现在对话或 Bot 的模型选择器中</small>
+                <strong>{t('model.enable')}</strong>
+                <small>{t('model.enableInfo')}</small>
               </span>
             </label>
             <label className="profile-switch-item">
@@ -549,16 +554,16 @@ export function ModelFormModal() {
                 color="moss"
               />
               <span>
-                <strong>设为默认模型</strong>
-                <small>新建对话与 Bot 时默认使用</small>
+                <strong>{t('model.setDefault')}</strong>
+                <small>{t('model.defaultInfo')}</small>
               </span>
             </label>
           </div>
 
           <div className="field-block">
             <label className="m-field-label" htmlFor="profile-concurrency">
-              并发上限
-              <span className="field-label-note">同一 Agent 同时运行的最大轮次数，超出后自动排队</span>
+              {t('model.limit')}
+              <span className="field-label-note">{t('model.limitInfo')}</span>
             </label>
             <input
               id="profile-concurrency"
@@ -584,19 +589,19 @@ export function ModelFormModal() {
                 {testResult.ok ? (
                   <>
                     <strong>
-                      连接成功 · {testResult.agentInfo?.title || testResult.agentInfo?.name || form.name}
+                      {t('model.connected')} {testResult.agentInfo?.title || testResult.agentInfo?.name || form.name}
                       {testResult.agentInfo?.version ? ` ${testResult.agentInfo.version}` : ''}
                     </strong>
                     <span>
-                      协议 v{testResult.protocolVersion ?? 1} · 握手耗时 {formatDuration(testResult.durationMs) || '—'}
-                      {testCaps?.loadSession ? ' · 支持恢复会话' : ''}
-                      {testCaps?.promptCapabilities?.image ? ' · 支持图片输入' : ''}
+                      {t('model.protocol')}{testResult.protocolVersion ?? 1} {t('model.handshake')} {formatDuration(testResult.durationMs) || '—'}
+                      {testCaps?.loadSession ? t('model.resumable') : ''}
+                      {testCaps?.promptCapabilities?.image ? t('model.images') : ''}
                     </span>
                   </>
                 ) : (
                   <>
-                    <strong>连接失败</strong>
-                    <span>{testResult.error || '无法完成 ACP initialize 握手'}</span>
+                    <strong>{t('model.connectionFailed')}</strong>
+                    <span>{testResult.error ? errorMessage(testResult.error) : t('model.handshakeFailed')}</span>
                     {testResult.stderrTail ? <pre>{testResult.stderrTail}</pre> : null}
                   </>
                 )}
@@ -614,15 +619,15 @@ export function ModelFormModal() {
             data-testid="profile-test"
           >
             {testing ? <IconLoader2 size={15} className="spin" /> : <IconShieldCheck size={15} />}
-            {testing ? '正在握手…' : '测试连接'}
+            {testing ? t('model.connecting') : t('model.test')}
           </button>
           <div className="form-modal-foot-actions">
             <button type="button" className="btn btn-soft" onClick={() => uiActions.closeProfileModal()} disabled={saving}>
-              取消
+              {t('common.cancel')}
             </button>
             <button type="button" className="btn btn-ink" onClick={() => void save()} disabled={saving} data-testid="profile-save">
               {saving ? <IconLoader2 size={15} className="spin" /> : null}
-              {editing ? '保存修改' : '添加模型'}
+              {editing ? t('common.saveChanges') : t('model.add')}
             </button>
           </div>
         </footer>

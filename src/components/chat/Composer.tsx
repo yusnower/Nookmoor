@@ -1,9 +1,11 @@
+import { useI18n } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Tooltip } from '@mantine/core';
 import { IconArrowUp, IconLoader2, IconPaperclip, IconPlayerStopFilled } from '@tabler/icons-react';
 import type { AgentProfile, Attachment, ProfileQuota, SessionMeta } from '../../types';
 import { cn } from '../../lib/format';
 import { continueMarkdown } from '../../lib/markdownInput';
+import { useImeEnter } from '../../lib/useImeEnter';
 import { useQuotaRefresh } from '../../lib/useQuotaRefresh';
 import { AttachmentChip } from './Attachments';
 import { ModelSelector } from './ModelSelector';
@@ -59,14 +61,16 @@ export function Composer({
   onSelectModel,
   onSelectWeight,
   onPrepareProfile,
-  placeholder = '输入消息…',
+  placeholder,
   autoFocus = false,
   size = 'default',
   disabled = false,
   contextChip,
   testId = 'composer',
 }: ComposerProps) {
+  const { t } = useI18n();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const bindTextarea = useImeEnter(textareaRef);
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const canSend = !disabled && !!profileId && (value.trim().length > 0 || attachments.length > 0);
@@ -153,27 +157,27 @@ export function Composer({
       ) : null}
 
       <textarea
-        ref={textareaRef}
+        ref={bindTextarea}
         className="composer-input"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('chat.placeholder')}
         rows={1}
         disabled={disabled}
-        aria-label={placeholder}
+        aria-label={placeholder ?? t('chat.placeholder')}
         data-testid={`${testId}-input`}
       />
 
       <div className="composer-bar">
         <div className="composer-tools">
-          <Tooltip label="添加附件" withArrow={false} offset={6}>
+          <Tooltip label={t('attachment.add')} withArrow={false} offset={6}>
             <button
               type="button"
               className="composer-icon-btn"
               onClick={onAddAttachments}
               disabled={disabled}
-              aria-label="添加附件"
+              aria-label={t('attachment.add')}
               data-testid="attach-button"
             >
               <IconPaperclip size={17} stroke={1.9} />
@@ -198,26 +202,26 @@ export function Composer({
             onPrepare={onPrepareProfile}
           />
           {running ? (
-            <Tooltip label={cancelling ? '正在停止…' : '停止生成'} withArrow={false} offset={6}>
+            <Tooltip label={cancelling ? t('chat.stopping') : t('chat.stop')} withArrow={false} offset={6}>
               <button
                 type="button"
                 className="send-btn stop"
                 onClick={onStop}
                 disabled={cancelling || !onStop}
-                aria-label="停止生成"
+                aria-label={t('chat.stop')}
                 data-testid="stop-button"
               >
                 {cancelling ? <IconLoader2 size={17} className="spin" /> : <IconPlayerStopFilled size={16} />}
               </button>
             </Tooltip>
           ) : null}
-          <Tooltip label={running ? '追加发送到当前对话' : '发送'} withArrow={false} offset={6}>
+          <Tooltip label={running ? t('chat.followUp') : t('chat.send')} withArrow={false} offset={6}>
             <button
               type="button"
               className="send-btn"
               onClick={onSend}
               disabled={!canSend}
-              aria-label="发送"
+              aria-label={t('chat.send')}
               data-testid="send-button"
             >
               <IconArrowUp size={18} stroke={2.4} />
@@ -228,7 +232,7 @@ export function Composer({
 
       {dragging ? (
         <div className="composer-drop">
-          <IconPaperclip size={18} /> 松开以添加附件
+          <IconPaperclip size={18} /> {t('attachment.drop')}
         </div>
       ) : null}
     </div>

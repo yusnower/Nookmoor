@@ -2,10 +2,10 @@ import { Store } from '@tanstack/react-store';
 import type { AgentProfile, Bot } from '../types';
 
 export interface ConfirmOptions {
-  title: string;
-  message: string;
-  confirmLabel?: string;
-  cancelLabel?: string;
+  title: () => string;
+  message: () => string;
+  confirmLabel?: () => string;
+  cancelLabel?: () => string;
   tone?: 'danger' | 'default';
   onConfirm: () => void | Promise<void>;
 }

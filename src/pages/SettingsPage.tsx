@@ -1,9 +1,16 @@
+import { resetInputs } from '../lib/useComposerInput';
+import { formatPercent, LOCALES, LOCALE_LABELS, isLocale, t, useI18n, Trans, profileDescription, errorMessage } from '../lib/i18n';
+import { useAppearance } from '../lib/appearance';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Menu, Select, Switch, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconAdjustmentsHorizontal,
+  IconDeviceDesktop,
+  IconSun,
+  IconMoon,
+  IconPalette,
   IconAlertTriangle,
   IconBell,
   IconBolt,
@@ -48,17 +55,18 @@ import {
 import { BrandMark } from '../components/BrandMark';
 import { MODEL_PRESETS } from '../components/settings/ModelFormModal';
 
-type SettingsTab = 'models' | 'general' | 'about';
+type SettingsTab = 'models' | 'appearance' | 'general' | 'about';
 
 const TABS: Array<{ key: SettingsTab; label: string; icon: ReactNode }> = [
-  { key: 'models', label: '模型与代理', icon: <IconCpu size={16} /> },
-  { key: 'general', label: '通用', icon: <IconAdjustmentsHorizontal size={16} /> },
-  { key: 'about', label: '关于', icon: <IconInfoCircle size={16} /> },
+  { key: 'models', get label() { return t('settings.models'); }, icon: <IconCpu size={16} /> },
+  { key: 'appearance', get label() { return t('settings.appearance'); }, icon: <IconPalette size={16} /> },
+  { key: 'general', get label() { return t('settings.general'); }, icon: <IconAdjustmentsHorizontal size={16} /> },
+  { key: 'about', get label() { return t('settings.about'); }, icon: <IconInfoCircle size={16} /> },
 ];
 
 function parseTab(searchStr: string): SettingsTab {
   const value = new URLSearchParams(searchStr).get('tab');
-  return value === 'general' || value === 'about' ? value : 'models';
+  return value === 'appearance' || value === 'general' || value === 'about' ? value : 'models';
 }
 
 /* -------------------------------- models tab ------------------------------- */
@@ -85,13 +93,14 @@ function quotaStatusTone(meter: QuotaMeter, pool: QuotaPool): 'ok' | 'warning' |
 }
 
 function poolStateLabel(state?: string | null): string {
-  if (state === 'available') return '可用';
-  if (state === 'exhausted') return '已用尽';
-  if (state === 'unavailable') return '不可用';
-  return state ?? '未知';
+  if (state === 'available') return t('quota.available');
+  if (state === 'exhausted') return t('quota.exhausted');
+  if (state === 'unavailable') return t('quota.unavailable');
+  return state ?? t('common.unknown');
 }
 
 function QuotaMeterRow({ meter, pool }: { meter: QuotaMeter; pool: QuotaPool }) {
+  const { t } = useI18n();
   const percent = meterPercent(meter);
   const tone = quotaStatusTone(meter, pool);
   const reset = formatResetAt(meter.resetsAt);
@@ -101,7 +110,7 @@ function QuotaMeterRow({ meter, pool }: { meter: QuotaMeter; pool: QuotaPool }) 
       <div className="quota-meter-head">
         <span className="quota-meter-label">{quotaMeterLabel(meter)}</span>
         <span className={cn('quota-meter-value', tone)}>
-          {percent != null ? `${Math.round(percent * 10) / 10}%` : amount || '—'}
+          {percent != null ? formatPercent(percent, 1) : amount || '—'}
         </span>
       </div>
       {percent != null ? (
@@ -116,7 +125,7 @@ function QuotaMeterRow({ meter, pool }: { meter: QuotaMeter; pool: QuotaPool }) 
         <div className="quota-meter-foot">
           {percent != null && amount ? <span>{amount}</span> : null}
           {reset ? <span title={meter.resetsAt ?? undefined}>{reset}</span> : null}
-          {tone === 'exceeded' ? <span className="quota-meter-exceeded">已达限额</span> : null}
+          {tone === 'exceeded' ? <span className="quota-meter-exceeded">{t('quota.reached')}</span> : null}
         </div>
       ) : null}
     </div>
@@ -124,6 +133,7 @@ function QuotaMeterRow({ meter, pool }: { meter: QuotaMeter; pool: QuotaPool }) 
 }
 
 function ModelsTab({ data }: { data: AppData }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const [tests, setTests] = useState<Record<string, { loading?: boolean; result?: AgentTestResult }>>({});
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -153,8 +163,8 @@ function ModelsTab({ data }: { data: AppData }) {
           profiles: data.profiles.map((p) => (p.id === profile.id ? { ...p, maxConcurrent: current } : p)),
         });
         notifications.show({
-          title: '更新并发上限失败',
-          message: error instanceof Error ? error.message : String(error),
+          title: t('settings.updateLimitFailed'),
+          message: errorMessage(error),
           color: 'red',
         });
       });
@@ -198,7 +208,7 @@ function ModelsTab({ data }: { data: AppData }) {
     } catch (error) {
       setUsageErrors((prev) => ({
         ...prev,
-        [profile.id]: error instanceof Error ? error.message : String(error),
+        [profile.id]: errorMessage(error),
       }));
     } finally {
       setUsageLoading((prev) => {
@@ -224,7 +234,7 @@ function ModelsTab({ data }: { data: AppData }) {
       setTests((prev) => ({
         ...prev,
         [profile.id]: {
-          result: { ok: false, durationMs: 0, error: error instanceof Error ? error.message : String(error) },
+          result: { ok: false, durationMs: 0, error: errorMessage(error) },
         },
       }));
     }
@@ -240,7 +250,7 @@ function ModelsTab({ data }: { data: AppData }) {
       }
       setAppData(next);
     } catch (error) {
-      notifications.show({ title: '更新模型失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('settings.updateFailed'), message: errorMessage(error), color: 'red' });
     } finally {
       setTogglingId(null);
     }
@@ -248,17 +258,17 @@ function ModelsTab({ data }: { data: AppData }) {
 
   const removeProfile = (profile: AgentProfile) => {
     uiActions.confirm({
-      title: `删除模型「${profile.name}」？`,
-      message: '引用它的 Bot 与对话会自动切换到其他可用模型，已有的聊天与任务记录会保留。',
-      confirmLabel: '删除模型',
+      title: () => t('settings.deleteQuestion', { name: profile.name }),
+      message: () => t('settings.deleteWarning'),
+      confirmLabel: () => t('settings.delete'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.deleteProfile(profile.id);
           setAppData(next);
-          notifications.show({ title: '模型已删除', message: profile.name, color: 'green' });
+          notifications.show({ title: t('settings.deleted'), message: profile.name, color: 'green' });
         } catch (error) {
-          notifications.show({ title: '删除模型失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('settings.deleteFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -267,9 +277,9 @@ function ModelsTab({ data }: { data: AppData }) {
   const copyCommand = async (profile: AgentProfile) => {
     try {
       await navigator.clipboard.writeText(commandOf(profile));
-      notifications.show({ title: '已复制启动命令', message: commandOf(profile), color: 'green' });
+      notifications.show({ title: t('settings.commandCopied'), message: commandOf(profile), color: 'green' });
     } catch {
-      notifications.show({ title: '复制失败', message: '当前环境不支持剪贴板写入', color: 'red' });
+      notifications.show({ title: t('common.copyFailed'), message: t('common.noClipboard'), color: 'red' });
     }
   };
 
@@ -280,9 +290,9 @@ function ModelsTab({ data }: { data: AppData }) {
           <div className="acp-intro-eyebrow">
             <span className="acp-intro-dot" /> AGENT CLIENT PROTOCOL
           </div>
-          <h2>模型能力，全部来自 ACP 代理。</h2>
+          <h2>{t('settings.capabilities')}</h2>
           <p>
-            Nookmoor 自身不内置模型。每个模型都是通过 ACP 协议连接的一个本地 Agent 代理：配置启动命令、参数、环境变量与网络代理，剩下的交给 Nookmoor。
+            {t('settings.capabilitiesInfo')}
           </p>
           <div className="acp-intro-pills">
             <span>stdio JSON-RPC</span>
@@ -296,7 +306,7 @@ function ModelsTab({ data }: { data: AppData }) {
             <BrandMark size={24} />
             <div>
               <strong>Nookmoor</strong>
-              <span>ACP Client</span>
+              <span>{t('settings.acpClient')}</span>
             </div>
           </div>
           <div className="acp-flow-link">
@@ -311,18 +321,18 @@ function ModelsTab({ data }: { data: AppData }) {
                 {p.label}
               </span>
             ))}
-            <span className="acp-flow-agent more">+ 任意 ACP Agent</span>
+            <span className="acp-flow-agent more">{t('settings.anyAgent')}</span>
           </div>
         </div>
       </section>
 
       <div className="settings-section-head">
         <div>
-          <h3>已配置的模型</h3>
-          <p>{data.profiles.length} 个 ACP 代理 · 每个模型都可以设置独立的启动参数、环境变量与网络代理</p>
+          <h3>{t('settings.configured')}</h3>
+          <p>{t('settings.modelCount', { count: data.profiles.length })}</p>
         </div>
         <button type="button" className="btn btn-ink" onClick={() => uiActions.openProfileModal()} data-testid="add-model">
-          <IconPlus size={16} /> 添加模型
+          <IconPlus size={16} /> {t('model.add')}
         </button>
       </div>
 
@@ -358,10 +368,10 @@ function ModelsTab({ data }: { data: AppData }) {
                 <div className="model-card-copy">
                   <div className="model-card-title">
                     <strong>{profile.name}</strong>
-                    {isDefault ? <span className="pill pill-ink">默认</span> : null}
-                    {!profile.enabled ? <span className="pill pill-neutral">已停用</span> : null}
+                    {isDefault ? <span className="pill pill-ink">{t('settings.default')}</span> : null}
+                    {!profile.enabled ? <span className="pill pill-neutral">{t('settings.disabled')}</span> : null}
                   </div>
-                  <p>{profile.description || '未填写简介。'}</p>
+                  <p>{profileDescription(profile.description) || t('settings.noDescription')}</p>
                   <div className="model-card-meta">
                     <code title={commandOf(profile)}>
                       <IconTerminal2 size={13} />
@@ -369,15 +379,15 @@ function ModelsTab({ data }: { data: AppData }) {
                     </code>
                     {profile.env.length > 0 ? (
                       <span className="model-meta-chip" title={profile.env.map((e) => e.key).join(', ')}>
-                        {profile.env.length} 个环境变量
+                        {t('settings.envCount', { count: profile.env.length })}
                       </span>
                     ) : null}
                     {profile.proxy ? (
                       <span className="model-meta-chip proxy" title={profile.proxy}>
-                        代理 · {proxyHost(profile.proxy)}
+                        {t('settings.proxy')} {proxyHost(profile.proxy)}
                       </span>
                     ) : (
-                      <span className="model-meta-chip muted">未设置代理</span>
+                      <span className="model-meta-chip muted">{t('settings.noProxy')}</span>
                     )}
                     {visibleMeters.map(({ pool, meter }) => {
                       const percent = meterPercent(meter);
@@ -385,10 +395,10 @@ function ModelsTab({ data }: { data: AppData }) {
                         <span
                           key={`${pool.poolId}-${meter.meterId}`}
                           className={cn('model-meta-chip quota', quotaStatusTone(meter, pool))}
-                          title={`${quotaMeterLabel(meter)}${percent != null ? ` · ${Math.round(percent * 10) / 10}%` : ''}${meter.resetsAt ? ` · ${formatResetAt(meter.resetsAt) ?? ''}` : ''}`}
+                          title={`${quotaMeterLabel(meter)}${percent != null ? ` · ${formatPercent(percent, 1)}` : ''}${meter.resetsAt ? ` · ${formatResetAt(meter.resetsAt) ?? ''}` : ''}`}
                         >
                           {quotaWindowLabel(meter)}
-                          {percent != null ? ` ${Math.round(percent)}%` : ''}
+                          {percent != null ? ` ${formatPercent(percent)}` : ''}
                         </span>
                       );
                     })}
@@ -396,7 +406,7 @@ function ModelsTab({ data }: { data: AppData }) {
                 </div>
 
                 <div className="model-card-actions">
-                  <Tooltip label={profile.enabled ? '停用此模型' : '启用此模型'} withArrow={false} offset={6}>
+                  <Tooltip label={profile.enabled ? t('settings.disable') : t('model.enable')} withArrow={false} offset={6}>
                     <span>
                       <Switch
                         checked={profile.enabled}
@@ -404,12 +414,12 @@ function ModelsTab({ data }: { data: AppData }) {
                         onChange={(e) => void toggleEnabled(profile, e.currentTarget.checked)}
                         size="sm"
                         color="moss"
-                        aria-label={`启用 ${profile.name}`}
+                        aria-label={t('settings.enable', { name: profile.name })}
                       />
                     </span>
                   </Tooltip>
-                  <div className="model-concurrency" title="同一 Agent 同时运行的最大轮次数（1–64）">
-                    <span className="model-concurrency-label">并发</span>
+                  <div className="model-concurrency" title={t('settings.concurrencyHint')}>
+                    <span className="model-concurrency-label">{t('settings.concurrent')}</span>
                     <div className="model-concurrency-control">
                       <input
                         type="number"
@@ -419,13 +429,14 @@ function ModelsTab({ data }: { data: AppData }) {
                         step={1}
                         inputMode="numeric"
                         value={displayedConcurrency(profile)}
-                        aria-label={`${profile.name} 并发上限`}
+                        aria-label={t('settings.limitFor', { name: profile.name })}
                         onChange={(e) => {
                           const value = e.target.value;
                           setConcurrencyDrafts((prev) => ({ ...prev, [profile.id]: value }));
                         }}
                         onBlur={() => commitConcurrencyDraft(profile)}
                         onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                           if (e.key === 'Enter') {
                             e.currentTarget.blur();
                           } else if (e.key === 'Escape') {
@@ -437,7 +448,7 @@ function ModelsTab({ data }: { data: AppData }) {
                       <div className="model-concurrency-steps">
                         <button
                           type="button"
-                          aria-label={`增加 ${profile.name} 的并发上限`}
+                          aria-label={t('settings.raiseLimit', { name: profile.name })}
                           onClick={() => stepConcurrency(profile, 1)}
                           data-testid="model-concurrency-up"
                         >
@@ -445,7 +456,7 @@ function ModelsTab({ data }: { data: AppData }) {
                         </button>
                         <button
                           type="button"
-                          aria-label={`减少 ${profile.name} 的并发上限`}
+                          aria-label={t('settings.lowerLimit', { name: profile.name })}
                           onClick={() => stepConcurrency(profile, -1)}
                           data-testid="model-concurrency-down"
                         >
@@ -466,7 +477,7 @@ function ModelsTab({ data }: { data: AppData }) {
                     ) : (
                       <IconChartBar size={14} />
                     )}
-                    {usageBusy ? '读取…' : '用量'}
+                    {usageBusy ? t('settings.fetching') : t('settings.usage')}
                   </button>
                   <button
                     type="button"
@@ -480,11 +491,11 @@ function ModelsTab({ data }: { data: AppData }) {
                     ) : (
                       <IconBolt size={14} />
                     )}
-                    {test?.loading ? '握手…' : '测试'}
+                    {test?.loading ? t('settings.connecting') : t('settings.test')}
                   </button>
                   <Menu position="bottom-end" offset={6} withinPortal transitionProps={{ transition: 'pop', duration: 120 }}>
                     <Menu.Target>
-                      <button type="button" className="icon-btn" aria-label="更多模型操作" data-testid="model-menu">
+                      <button type="button" className="icon-btn" aria-label={t('settings.more')} data-testid="model-menu">
                         <IconDots size={18} />
                       </button>
                     </Menu.Target>
@@ -494,10 +505,10 @@ function ModelsTab({ data }: { data: AppData }) {
                         onClick={() => uiActions.openProfileModal(profile)}
                         data-testid="model-edit"
                       >
-                        编辑模型
+                        {t('settings.edit')}
                       </Menu.Item>
                       <Menu.Item leftSection={<IconCopy size={15} />} onClick={() => void copyCommand(profile)}>
-                        复制启动命令
+                        {t('settings.copyCommand')}
                       </Menu.Item>
                       <Menu.Item
                         color="red"
@@ -505,7 +516,7 @@ function ModelsTab({ data }: { data: AppData }) {
                         disabled={data.profiles.length <= 1}
                         onClick={() => removeProfile(profile)}
                       >
-                        删除模型
+                        {t('settings.delete')}
                       </Menu.Item>
                     </Menu.Dropdown>
                   </Menu>
@@ -516,13 +527,13 @@ function ModelsTab({ data }: { data: AppData }) {
                 <div className="model-usage-panel" data-testid="model-usage-panel">
                   <div className="model-usage-head">
                     <div>
-                      <strong>账户额度与用量</strong>
+                      <strong>{t('settings.quota')}</strong>
                       <span>
                         {quota
-                          ? `更新于 ${formatRelativeTime(quota.updatedAt)}`
+                          ? t('settings.updated', { time: formatRelativeTime(quota.updatedAt) })
                           : usageBusy
-                            ? '正在读取账户额度…'
-                            : '尚未获取账户额度'}
+                            ? t('settings.readingQuota')
+                            : t('settings.noQuota')}
                       </span>
                     </div>
                     <button
@@ -530,7 +541,7 @@ function ModelsTab({ data }: { data: AppData }) {
                       className="icon-btn sm"
                       onClick={() => void refreshQuota(profile)}
                       disabled={usageBusy}
-                      aria-label="刷新额度"
+                      aria-label={t('settings.refresh')}
                       data-testid="model-usage-refresh"
                     >
                       {usageBusy ? <IconLoader2 size={15} className="spin" /> : <IconRefresh size={15} />}
@@ -558,20 +569,20 @@ function ModelsTab({ data }: { data: AppData }) {
                     </div>
                   ) : !usageError && !usageBusy ? (
                     <div className="model-usage-note">
-                      未获取到该 Agent 的账户额度。请确认对应 CLI 已登录；Codex / Claude Code 通过 ACP <code>quota/status</code> 读取，OpenCode / Kimi Code / MiniMax Code / 反重力通过各自 <code>/usage</code> 限额接口读取。
+                      <Trans id="settings.quotaHint" values={{ status: <code>quota/status</code>, usage: <code>/usage</code> }} />
                     </div>
                   ) : null}
 
                   {localUsage ? (
                     <div className="model-usage-local">
-                      <strong>本地会话 token 用量</strong>
+                      <strong>{t('settings.localUsage')}</strong>
                       <div className="model-usage-local-grid">
                         <span>
-                          <em>近 5 小时</em>
+                          <em>{t('settings.lastHours')}</em>
                           {formatUsageTotals(localUsage.last5h)}
                         </span>
                         <span>
-                          <em>近 7 天</em>
+                          <em>{t('settings.lastDays')}</em>
                           {formatUsageTotals(localUsage.last7d)}
                         </span>
                       </div>
@@ -589,19 +600,19 @@ function ModelsTab({ data }: { data: AppData }) {
                     <>
                       <IconCircleCheck size={15} />
                       <span>
-                        连接正常 · {test.result.agentInfo?.title || test.result.agentInfo?.name || profile.name}
-                        {test.result.agentInfo?.version ? ` ${test.result.agentInfo.version}` : ''} · 协议 v
+                        {t('settings.connected')} {test.result.agentInfo?.title || test.result.agentInfo?.name || profile.name}
+                        {test.result.agentInfo?.version ? ` ${test.result.agentInfo.version}` : ''} {t('settings.protocol')}
                         {test.result.protocolVersion ?? 1} · {formatDuration(test.result.durationMs) || '—'}
-                        {caps?.loadSession ? ' · 可恢复会话' : ''}
-                        {caps?.promptCapabilities?.image ? ' · 支持图片' : ''}
+                        {caps?.loadSession ? t('settings.resume') : ''}
+                        {caps?.promptCapabilities?.image ? t('settings.images') : ''}
                       </span>
                     </>
                   ) : (
                     <>
                       <IconAlertTriangle size={15} />
                       <div>
-                        <strong>连接失败</strong>
-                        <span>{test.result.error || '无法完成 ACP 握手'}</span>
+                        <strong>{t('model.connectionFailed')}</strong>
+                        <span>{test.result.error ? errorMessage(test.result.error) : t('settings.noHandshake')}</span>
                         {test.result.stderrTail ? <pre>{test.result.stderrTail}</pre> : null}
                       </div>
                     </>
@@ -616,10 +627,9 @@ function ModelsTab({ data }: { data: AppData }) {
       <div className="settings-tip">
         <IconInfoCircle size={16} />
         <div>
-          <strong>关于「代理」</strong>
+          <strong>{t('settings.aboutAgents')}</strong>
           <p>
-            这里的每个模型本身就是一个 ACP Agent 代理。你可以在编辑面板里为它单独设置启动命令、环境变量和网络代理；任何实现 ACP stdio
-            协议的可执行程序都可以接入 Nookmoor。
+            {t('settings.aboutAgentsInfo')}
           </p>
         </div>
       </div>
@@ -627,9 +637,91 @@ function ModelsTab({ data }: { data: AppData }) {
   );
 }
 
+/* ------------------------------- appearance ------------------------------- */
+
+function AppearanceTab() {
+  const { locale, setLocale, followSystem, t } = useI18n();
+  const { mode, setMode } = useAppearance();
+  const modes = [
+    { id: 'system', label: t('appearance.system'), icon: IconDeviceDesktop },
+    { id: 'light', label: t('appearance.light'), icon: IconSun },
+    { id: 'dark', label: t('appearance.dark'), icon: IconMoon },
+  ] as const;
+
+  return (
+    <div className="settings-tab-body fade-up" data-testid="appearance-settings">
+      <section className="settings-card">
+        <div className="settings-card-head">
+          <h3>{t('appearance.title')}</h3>
+          <p>{t('appearance.description')}</p>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row-copy">
+            <strong><label htmlFor="language-select">{t('appearance.language')}</label></strong>
+            <span>{t('appearance.languageHint')}</span>
+          </div>
+          <div className="setting-row-control">
+            <select
+              className="appearance-language"
+              id="language-select"
+              data-testid="language-select"
+              value={locale}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                if (isLocale(next)) setLocale(next);
+              }}
+            >
+              {LOCALES.map((id) => <option key={id} lang={id} value={id}>{LOCALE_LABELS[id]}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row-copy">
+            <strong>{t('appearance.follow')}</strong>
+          </div>
+          <div className="setting-row-control">
+            <Switch
+              data-testid="language-system"
+              aria-label={t('appearance.follow')}
+              checked={followSystem}
+              onChange={(event) => setLocale(event.currentTarget.checked ? null : locale)}
+              size="sm"
+              color="moss"
+            />
+          </div>
+        </div>
+        <div className="setting-row">
+          <div className="setting-row-copy">
+            <strong>{t('appearance.theme')}</strong>
+            <span>{t('appearance.themeHint')}</span>
+          </div>
+          <div className="setting-row-control">
+            <div className="appearance-modes" role="group" aria-label={t('appearance.theme')}>
+              {modes.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="appearance-mode"
+                  aria-pressed={mode === id}
+                  data-testid={`theme-${id}`}
+                  onClick={() => setMode(id)}
+                >
+                  <Icon size={16} aria-hidden />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /* -------------------------------- general tab ------------------------------ */
 
 function GeneralTab({ data }: { data: AppData }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const settings = data.settings;
   const mod = isMacPlatform() ? '⌘' : 'Ctrl';
@@ -639,7 +731,7 @@ function GeneralTab({ data }: { data: AppData }) {
       const next = await bridge.saveSettings({ ...settings, ...patch });
       setAppData(next);
     } catch (error) {
-      notifications.show({ title: '保存设置失败', message: String(error), color: 'red' });
+      notifications.show({ title: t('settings.saveFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
@@ -653,18 +745,19 @@ function GeneralTab({ data }: { data: AppData }) {
     <div className="settings-tab-body fade-up">
       <section className="settings-card">
         <div className="settings-card-head">
-          <h3>默认行为</h3>
-          <p>新建对话、Bot 或未指定模型时使用的默认选项。</p>
+          <h3>{t('settings.defaults')}</h3>
+          <p>{t('settings.defaultHint')}</p>
         </div>
 
         <div className="setting-row">
           <div className="setting-row-copy">
-            <strong>默认模型</strong>
-            <span>对话与任务在未单独选择时使用这个 ACP 代理。</span>
+            <strong>{t('settings.defaultModel')}</strong>
+            <span>{t('settings.defaultAgent')}</span>
           </div>
           <div className="setting-row-control select-control">
             <Select
               className="nookmoor-select"
+              aria-label={t('settings.defaultModel')}
               data={modelOptions}
               value={settings.defaultModelId ?? modelOptions[0]?.value ?? null}
               onChange={(value) => {
@@ -680,16 +773,16 @@ function GeneralTab({ data }: { data: AppData }) {
 
       <section className="settings-card">
         <div className="settings-card-head">
-          <h3>通知与详情</h3>
-          <p>决定 Nookmoor 在什么时候打扰你，以及任务结果的呈现方式。</p>
+          <h3>{t('settings.notifications')}</h3>
+          <p>{t('settings.notifyHint')}</p>
         </div>
 
         <div className="setting-row">
           <div className="setting-row-copy">
             <strong>
-              <IconBell size={15} /> 完成与授权提醒
+              <IconBell size={15} /> {t('settings.reminders')}
             </strong>
-            <span>任务完成、后台回复完成，或有操作等待授权时在应用内提醒。</span>
+            <span>{t('settings.remindersHint')}</span>
           </div>
           <div className="setting-row-control">
             <Switch
@@ -697,15 +790,15 @@ function GeneralTab({ data }: { data: AppData }) {
               onChange={(e) => void save({ notifications: e.currentTarget.checked })}
               size="sm"
               color="moss"
-              aria-label="完成与授权提醒"
+              aria-label={t('settings.reminders')}
             />
           </div>
         </div>
 
         <div className="setting-row">
           <div className="setting-row-copy">
-            <strong>派发任务后自动打开详情</strong>
-            <span>默认只在卡片中看结果；打开后每次派发都会展开任务详情抽屉。</span>
+            <strong>{t('settings.openDetails')}</strong>
+            <span>{t('settings.openDetailsHint')}</span>
           </div>
           <div className="setting-row-control">
             <Switch
@@ -713,7 +806,7 @@ function GeneralTab({ data }: { data: AppData }) {
               onChange={(e) => void save({ autoOpenTaskDetail: e.currentTarget.checked })}
               size="sm"
               color="moss"
-              aria-label="派发任务后自动打开详情"
+              aria-label={t('settings.openDetails')}
             />
           </div>
         </div>
@@ -722,9 +815,9 @@ function GeneralTab({ data }: { data: AppData }) {
       <div className="settings-tip">
         <IconKeyboard size={16} />
         <div>
-          <strong>小提示</strong>
+          <strong>{t('common.tip')}</strong>
           <p>
-            所有输入框按 Enter 只换行，不会自动发送或确认；按 {mod} + Enter 可以快速发送消息或派发任务。所有输入框都支持拖入文件作为附件。
+            {t('settings.shortcuts', { shortcut: mod + ' + Enter' })}
           </p>
         </div>
       </div>
@@ -735,6 +828,7 @@ function GeneralTab({ data }: { data: AppData }) {
 /* --------------------------------- about tab ------------------------------- */
 
 function AboutTab({ data }: { data: AppData }) {
+  const { t } = useI18n();
   const setAppData = useSetAppData();
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
@@ -751,19 +845,20 @@ function AboutTab({ data }: { data: AppData }) {
 
   const resetDemo = () => {
     uiActions.confirm({
-      title: '重置为演示数据？',
-      message: '当前的 Bot、任务卡片、对话与模型配置都会被示例数据覆盖，且无法恢复。本地项目目录中的文件不会被修改。',
-      confirmLabel: '重置演示数据',
+      title: () => t('settings.resetQuestion'),
+      message: () => t('settings.resetWarning'),
+      confirmLabel: () => t('settings.reset'),
       tone: 'danger',
       onConfirm: async () => {
         try {
           const next = await bridge.resetDemo();
           clearAllDrafts();
+          resetInputs();
           setAppData(next);
-          notifications.show({ title: '已重置为演示数据', message: '可以重新体验 Bots、任务卡片与对话。', color: 'green' });
+          notifications.show({ title: t('settings.resetDone'), message: t('settings.resetInfo'), color: 'green' });
           void navigate({ to: '/bots' });
         } catch (error) {
-          notifications.show({ title: '重置失败', message: String(error), color: 'red' });
+          notifications.show({ title: t('settings.resetFailed'), message: errorMessage(error), color: 'red' });
         }
       },
     });
@@ -778,7 +873,7 @@ function AboutTab({ data }: { data: AppData }) {
             <h2>Nookmoor</h2>
             <span className="pill pill-lime">v{data.meta.version}</span>
           </div>
-          <p>为本地项目而生的 ACP Bot 工作台。每个 Bot 绑定一个项目作为长期记忆，聊天用来查资料、做判断，任务面板把要执行的事变成一张只交付结果的卡片。</p>
+          <p>{t('about.description')}</p>
           <div className="about-tech">
             {['Tauri 2', 'React 19', 'Vite 8', 'Mantine 8', 'TanStack', 'ACP'].map((tech) => (
               <span key={tech}>{tech}</span>
@@ -789,8 +884,8 @@ function AboutTab({ data }: { data: AppData }) {
 
       <section className="settings-card">
         <div className="settings-card-head">
-          <h3>运行信息</h3>
-          <p>数据与模型能力都留在本地。</p>
+          <h3>{t('about.runtimeInfo')}</h3>
+          <p>{t('about.local')}</p>
         </div>
 
         <div className="about-info-row">
@@ -798,8 +893,8 @@ function AboutTab({ data }: { data: AppData }) {
             <IconServer size={16} />
           </span>
           <div>
-            <strong>运行环境</strong>
-            <span>{data.meta.desktop ? 'Tauri 桌面端 · 真实启动本地 ACP 进程' : '浏览器预览 · 由内置演示引擎模拟 ACP 会话与权限流程'}</span>
+            <strong>{t('about.runtime')}</strong>
+            <span>{data.meta.desktop ? t('about.desktop') : t('about.browser')}</span>
           </div>
         </div>
         <div className="about-info-row">
@@ -807,12 +902,12 @@ function AboutTab({ data }: { data: AppData }) {
             <IconFolder size={16} />
           </span>
           <div className="about-info-grow">
-            <strong>数据存储位置</strong>
-            <span className="mono">{shortenPath(data.meta.dataDir)}</span>
+            <strong>{t('about.storage')}</strong>
+            <span className="mono">{data.meta.desktop ? shortenPath(data.meta.dataDir) : t('preview.storage')}</span>
           </div>
           <button type="button" className="btn btn-soft btn-sm" onClick={() => void copyDir()}>
             {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-            {copied ? '已复制' : '复制路径'}
+            {copied ? t('common.copied') : t('about.copyPath')}
           </button>
         </div>
         <div className="about-info-row">
@@ -828,17 +923,17 @@ function AboutTab({ data }: { data: AppData }) {
 
       <section className="settings-card danger-card">
         <div className="settings-card-head">
-          <h3>重置演示数据</h3>
-          <p>恢复初始的 3 个示例 Bot、示例任务卡片、对话与 4 个真实 ACP 模型配置（OpenCode、Codex、Claude Code、Gemini CLI）。</p>
+          <h3>{t('settings.reset')}</h3>
+          <p>{t('about.samples')}</p>
         </div>
         <div className="setting-row">
           <div className="setting-row-copy">
-            <strong>重新开始</strong>
-            <span>当前所有数据会被覆盖；本地项目目录中的文件不会受到影响。</span>
+            <strong>{t('about.restart')}</strong>
+            <span>{t('about.overwrite')}</span>
           </div>
           <div className="setting-row-control">
             <button type="button" className="btn btn-quiet-danger" onClick={resetDemo} data-testid="reset-demo">
-              <IconRefresh size={15} /> 重置演示数据
+              <IconRefresh size={15} /> {t('settings.reset')}
             </button>
           </div>
         </div>
@@ -846,9 +941,9 @@ function AboutTab({ data }: { data: AppData }) {
 
       <div className="about-foot">
         <BrandMark size={18} />
-        <span>Nookmoor · 本地优先的 ACP Bot 工作台</span>
+        <span>{t('about.footer')}</span>
         <span className="dot-sep" />
-        <span>为项目记忆而设计</span>
+        <span>{t('about.tagline')}</span>
       </div>
     </div>
   );
@@ -857,6 +952,7 @@ function AboutTab({ data }: { data: AppData }) {
 /* --------------------------------- settings -------------------------------- */
 
 export function SettingsPage() {
+  const { t } = useI18n();
   const { data } = useAppData();
   const searchStr = useRouterState({ select: (s) => s.location.searchStr });
   const navigate = useNavigate();
@@ -873,11 +969,11 @@ export function SettingsPage() {
     <div className="settings-page app-page" data-testid="settings-page">
       <div className="settings-head">
         <div className="settings-head-copy">
-          <div className="eyebrow">SETTINGS</div>
-          <h1>设置</h1>
-          <p>配置通过 ACP 协议连接的模型代理，以及 Nookmoor 的使用偏好。</p>
+          <div className="eyebrow">{t('settings.eyebrow')}</div>
+          <h1>{t('nav.settings')}</h1>
+          <p>{t('settings.description')}</p>
         </div>
-        <div className="settings-tabs" role="tablist" aria-label="设置分区">
+        <div className="settings-tabs" role="tablist" aria-label={t('settings.sections')}>
           {TABS.map((item) => (
             <button
               key={item.key}
@@ -898,6 +994,7 @@ export function SettingsPage() {
       <div className="settings-scroll">
         <div className="settings-inner">
           {tab === 'models' ? <ModelsTab data={data} /> : null}
+          {tab === 'appearance' ? <AppearanceTab /> : null}
           {tab === 'general' ? <GeneralTab data={data} /> : null}
           {tab === 'about' ? <AboutTab data={data} /> : null}
         </div>

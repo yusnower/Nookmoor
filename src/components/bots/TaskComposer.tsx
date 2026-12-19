@@ -1,8 +1,11 @@
+import { useComposerInput } from '../../lib/useComposerInput';
+import { useI18n } from '../../lib/i18n';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { IconArrowUp, IconLoader2 } from '@tabler/icons-react';
 import type { AgentProfile, Bot, ProfileQuota } from '../../types';
 import type { ConfigOverrides } from '../../lib/bridgeTypes';
 import { continueMarkdown } from '../../lib/markdownInput';
+import { useImeEnter } from '../../lib/useImeEnter';
 import { useModelPicker } from '../../lib/useModelPicker';
 import { useQuotaRefresh } from '../../lib/useQuotaRefresh';
 import { ModelSelector } from '../chat/ModelSelector';
@@ -16,12 +19,14 @@ interface TaskComposerProps {
 }
 
 export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskComposerProps) {
-  const [prompt, setPrompt] = useState('');
+  const { t } = useI18n();
+  const { text: prompt, setText: setPrompt } = useComposerInput(`new-task:${bot.id}`);
   const [profileId, setProfileId] = useState(bot.modelId);
   const [pendingModelId, setPendingModelId] = useState<string | null>(null);
   const [pendingWeightId, setPendingWeightId] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const bindTextarea = useImeEnter(textareaRef);
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
 
   useLayoutEffect(() => {
@@ -80,7 +85,7 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
   return (
     <div className="task-composer" data-testid="task-composer">
       <textarea
-        ref={textareaRef}
+        ref={bindTextarea}
         className="task-composer-input"
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
@@ -98,9 +103,9 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
           pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd };
           setPrompt(next.value);
         }}
-        placeholder={`描述一个任务，${bot.name} 会按规范执行并交付结果…`}
+        placeholder={t('task.placeholder', { name: bot.name })}
         rows={1}
-        aria-label="描述任务"
+        aria-label={t('task.describe')}
         data-testid="task-input"
       />
       <div className="task-composer-bar">
@@ -127,7 +132,7 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
             data-testid="task-dispatch"
           >
             {sending ? <IconLoader2 size={15} className="spin" /> : <IconArrowUp size={16} stroke={2.2} />}
-            派发任务
+            {t('task.dispatch')}
           </button>
         </div>
       </div>

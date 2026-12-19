@@ -2,7 +2,7 @@
 
 **English** | [简体中文](docs/README.md)
 
-Nookmoor is a desktop workspace for AI agents that speak the [Agent Client Protocol](https://agentclientprotocol.com/). Link a bot to a local project, discuss a change in chat, then dispatch work as task cards. Each card keeps its own conversation, activity log and result. The interface is currently in Simplified Chinese.
+Nookmoor is a desktop workspace for AI agents that speak the [Agent Client Protocol](https://agentclientprotocol.com/). Link a bot to a local project, discuss a change in chat, then dispatch work as task cards. Each card keeps its own conversation, activity log and result.
 
 > [!WARNING]
 > **Desktop tasks automatically approve agent permission requests, including file changes and commands.** Nookmoor prefers persistent or session approval when offered. You review results after execution. A project folder sets the working directory but does not confine the agent. Only use trusted agents and projects. For interactive approval, use bot chat or general chat and configure the agent’s own sandbox.
@@ -20,9 +20,15 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [the local preview](http://127.0.0.1:1420). Select **Forge**, open **任务面板** (task board) and type a request. Press **⌘/Ctrl + Enter** to dispatch it. Open the card to send a follow-up or inspect the activity log. When the result looks right, choose **确认完成** (confirm completion).
+Open [the local preview](http://127.0.0.1:1420). Select **Forge**, open **Task board** and type a request. Press **⌘/Ctrl + Enter** to dispatch it. Open the card to send a follow-up or inspect the activity log. When the result looks right, choose **Confirm completion**.
 
 The preview stores changes in browser local storage. Use sample credentials only. All screenshots here come from this preview.
+
+## Language and appearance
+
+In **Settings → Appearance**, choose English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French, Spanish or Brazilian Portuguese. Nookmoor initially follows the first supported system language and falls back to English. You can return to the system language at any time.
+
+Choose **System**, **Light** or **Dark** for the theme. These preferences are saved on this device. Changing the language updates controls in place and leaves drafts, agent messages and conversation history intact.
 
 ## Run the desktop app
 
@@ -32,11 +38,11 @@ Install stable Rust and the [Tauri 2 prerequisites for your platform](https://v2
 pnpm desktop:dev
 ```
 
-On first launch, Nookmoor creates three example projects under `~/Nookmoor/`. Open **设置 → 模型与代理** to configure an agent. OpenCode uses `opencode acp` by default. The bundled Codex adapter needs Node.js and the local `codex` CLI. Other presets include Claude Code, Gemini CLI, Kimi Code, MiniMax Code and Antigravity.
+On first launch, Nookmoor creates three example projects under `~/Nookmoor/`. Open **Settings → Models & agents** to configure an agent. OpenCode uses `opencode acp` by default. The bundled Codex adapter needs Node.js and the local `codex` CLI. Other presets include Claude Code, Gemini CLI, Kimi Code, MiniMax Code and Antigravity.
 
 - **Project bots** keep a working directory and instructions for each project.
-- **Task cards** show progress, child agents, and results. Send follow-ups, retry a failed task or stop a running one.
-- **Chat** supports attachments, Markdown, model selection and interactive permission requests.
+- **Task cards** show a result preview, elapsed time, creation time and subagent counts. Stop a running task next to its status. Click the card or focus it and press Enter or Space for the full result, activity log and follow-ups.
+- **Chat** supports attachments, Markdown, model selection and interactive permission requests. When composing text with an input method, Enter confirms the candidate. Otherwise Enter inserts a new line and ⌘/Ctrl + Enter sends.
 - **Usage** shows available provider quotas and local token counts. Set a concurrency limit for each agent.
 
 ![Agent, model and reasoning options in the browser preview](docs/screenshots/model-picker.png)

@@ -1,3 +1,4 @@
+import { t, errorMessage } from './i18n';
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifications } from '@mantine/notifications';
@@ -30,8 +31,8 @@ export function useAcpEventSync(): void {
         if (document.hidden && settings?.notifications) {
           notifications.show({
             id: `permission-${event.request.requestId}`,
-            title: '有一个操作等待你的确认',
-            message: truncate(event.request.toolCall.title ?? 'Agent 请求权限', 90),
+            title: t('notification.approve'),
+            message: truncate(event.request.toolCall.title ?? t('notification.permission'), 90),
             color: 'orange',
             autoClose: false,
           });
@@ -55,8 +56,8 @@ export function useAcpEventSync(): void {
         if (event.error && !event.cancelled) {
           notifications.show({
             id: `turn-error-${event.target.kind}-${event.target.id}`,
-            title: '执行没有完成',
-            message: truncate(event.error, 110),
+            title: t('notification.failed'),
+            message: truncate(errorMessage(event.error), 110),
             color: 'red',
           });
           return;
@@ -68,15 +69,15 @@ export function useAcpEventSync(): void {
           const bot = data?.bots.find((b) => b.id === task?.botId);
           notifications.show({
             id: `turn-done-${event.target.id}`,
-            title: `${bot?.name ?? 'Bot'} 的任务待验收`,
-            message: task?.title ? `${task.title} · 请检查结果后确认完成` : '请检查结果后确认完成',
+            title: t('notification.review', { name: bot?.name ?? 'Bot' }),
+            message: task?.title ? t('notification.reviewTitle', { title: task.title }) : t('notification.confirm'),
             color: 'green',
           });
         } else if (document.hidden) {
           notifications.show({
             id: `turn-done-${event.target.kind}-${event.target.id}`,
-            title: '回复已完成',
-            message: event.target.kind === 'conversation' ? '对话有了新的回复' : 'Bot 回复了你',
+            title: t('notification.done'),
+            message: event.target.kind === 'conversation' ? t('notification.newReply') : t('notification.botReply'),
             color: 'green',
           });
         }

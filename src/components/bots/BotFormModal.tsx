@@ -1,3 +1,4 @@
+import { t, useI18n, errorMessage } from '../../lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { useNavigate } from '@tanstack/react-router';
@@ -17,19 +18,20 @@ import {
 import type { AccentKey, Bot, ProjectInfo } from '../../types';
 import { ACCENTS, ACCENT_KEYS, BOT_EMOJIS } from '../../lib/accents';
 import { bridge } from '../../lib/bridge';
+import { useImeEnter } from '../../lib/useImeEnter';
 import { useAppData, useSetAppData } from '../../lib/appData';
 import { cn, newId, nowIso, projectNameFromPath, shortenPath } from '../../lib/format';
 import { uiActions, uiStore } from '../../lib/uiStore';
 import { BotAvatar } from '../BotAvatar';
 
-const DEFAULT_PROTOCOL = [
-  '你是一位严谨、务实的项目协作者。当前本地项目目录是你在这个 Bot 中的长期记忆与工作区。',
+const defaultProtocol = () => [
+  t('bot.protocolIntro'),
   '',
-  '执行规范：',
-  '1. 先阅读项目里的 README.md 与 AGENTS.md，遵循其中的约定；',
-  '2. 回答与判断要基于项目资料，不确定时明确说明假设；',
-  '3. 执行任务时直接推进，必要时说明关键假设与取舍；',
-  '4. 最终只交付简洁、可执行的结果与必要的下一步建议。',
+  t('bot.protocolHeading'),
+  t('bot.protocolRead'),
+  t('bot.protocolGround'),
+  t('bot.protocolWork'),
+  t('bot.protocolDeliver'),
 ].join('\n');
 
 interface FormState {
@@ -43,6 +45,8 @@ interface FormState {
 }
 
 export function BotFormModal() {
+  const bindTextarea = useImeEnter();
+  const { t } = useI18n();
   const botModal = useSelector(uiStore, (s) => s.botModal);
   const { data } = useAppData();
   const setAppData = useSetAppData();
@@ -55,14 +59,14 @@ export function BotFormModal() {
     avatar: '🧭',
     accent: 'lime',
     projectPath: '',
-    protocol: DEFAULT_PROTOCOL,
+    protocol: defaultProtocol(),
     modelId: '',
   });
   const [info, setInfo] = useState<ProjectInfo | null>(null);
   const [inspecting, setInspecting] = useState(false);
-  const [inspectError, setInspectError] = useState<string | null>(null);
+  const [inspectError, setInspectError] = useState<{ text: () => string } | null>(null);
   const [touchedInspect, setTouchedInspect] = useState(false);
-  const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof FormState, () => string>>>({});
   const [saving, setSaving] = useState(false);
   const [showAgentsMd, setShowAgentsMd] = useState(false);
 
@@ -84,11 +88,11 @@ export function BotFormModal() {
       const result = await bridge.inspectProject(trimmed);
       setInfo(result);
       if (!result.exists || !result.isDir) {
-        setInspectError('目录不存在或不是文件夹，请检查路径');
+        setInspectError({ text: () => t('bot.pathInvalid') });
       }
     } catch (error) {
       setInfo(null);
-      setInspectError(error instanceof Error ? error.message : String(error));
+      setInspectError({ text: () => errorMessage(error) });
     } finally {
       setInspecting(false);
     }
@@ -120,7 +124,7 @@ export function BotFormModal() {
         avatar: '🧭',
         accent: 'lime',
         projectPath: '',
-        protocol: DEFAULT_PROTOCOL,
+        protocol: defaultProtocol(),
         modelId: defaultModelId,
       });
       setInfo(null);
@@ -144,18 +148,18 @@ export function BotFormModal() {
       patch({ projectPath: picked });
       void inspect(picked);
     } catch (error) {
-      notifications.show({ title: '无法打开目录选择器', message: String(error), color: 'red' });
+      notifications.show({ title: t('bot.pickerFailed'), message: errorMessage(error), color: 'red' });
     }
   };
 
   const submit = async () => {
-    const nextErrors: Partial<Record<keyof FormState, string>> = {};
-    if (!form.name.trim()) nextErrors.name = '给 Bot 起一个名字';
-    if (!form.projectPath.trim()) nextErrors.projectPath = '必须关联一个本地项目作为记忆';
+    const nextErrors: Partial<Record<keyof FormState, () => string>> = {};
+    if (!form.name.trim()) nextErrors.name = () => t('bot.nameRequired');
+    if (!form.projectPath.trim()) nextErrors.projectPath = () => t('bot.pathRequired');
     else if (touchedInspect && info && (!info.exists || !info.isDir)) {
-      nextErrors.projectPath = '目录不存在或不是文件夹';
+      nextErrors.projectPath = () => t('bot.noDirectory');
     }
-    if (!form.modelId) nextErrors.modelId = '选择一个默认模型';
+    if (!form.modelId) nextErrors.modelId = () => t('bot.modelRequired');
     if (Object.keys(nextErrors).length) {
       setErrors(nextErrors);
       return;
@@ -169,11 +173,11 @@ export function BotFormModal() {
           finalInfo = await bridge.inspectProject(form.projectPath.trim());
           setInfo(finalInfo);
         } catch (error) {
-          setErrors((prev) => ({ ...prev, projectPath: error instanceof Error ? error.message : String(error) }));
+          setErrors((prev) => ({ ...prev, projectPath: () => errorMessage(error) }));
           return;
         }
         if (!finalInfo.exists || !finalInfo.isDir) {
-          setErrors((prev) => ({ ...prev, projectPath: '目录不存在或不是文件夹，请检查路径' }));
+          setErrors((prev) => ({ ...prev, projectPath: () => t('bot.pathInvalid') }));
           return;
         }
       }
@@ -183,7 +187,7 @@ export function BotFormModal() {
       const bot: Bot = {
         id: existing?.id ?? newId('bot'),
         name: form.name.trim(),
-        role: form.role.trim() || '项目协作 Bot',
+        role: form.role.trim() || t('bot.roleDefault'),
         avatar: form.avatar || '🧭',
         accent: form.accent,
         projectPath: finalInfo.path || form.projectPath.trim(),
@@ -196,8 +200,8 @@ export function BotFormModal() {
       setAppData(updated);
       uiActions.closeBotModal();
       notifications.show({
-        title: editing ? 'Bot 已更新' : `${bot.name} 已就绪`,
-        message: editing ? '新的配置会在下一次对话或任务中生效。' : `已绑定本地项目 ${projectNameFromPath(bot.projectPath)}`,
+        title: editing ? t('bot.updated') : t('bot.ready', { name: bot.name }),
+        message: editing ? t('bot.nextSession') : t('bot.projectLinked', { project: projectNameFromPath(bot.projectPath) }),
         color: 'green',
       });
       if (!editing) {
@@ -205,8 +209,8 @@ export function BotFormModal() {
       }
     } catch (error) {
       notifications.show({
-        title: '保存 Bot 失败',
-        message: error instanceof Error ? error.message : String(error),
+        title: t('bot.saveFailed'),
+        message: errorMessage(error),
         color: 'red',
       });
     } finally {
@@ -238,11 +242,11 @@ export function BotFormModal() {
               )}
             </span>
             <div>
-              <h2>{editing ? `编辑 ${botModal.bot?.name}` : '新建 Bot'}</h2>
-              <p>{editing ? '调整身份、记忆目录与执行规范' : '让一个 Bot 绑定一个本地项目，项目就是它的长期记忆'}</p>
+              <h2>{editing ? t('common.editNamed', { name: botModal.bot?.name ?? '' }) : t('bot.new')}</h2>
+              <p>{editing ? t('bot.editSubtitle') : t('bot.createSubtitle')}</p>
             </div>
           </div>
-          <button type="button" className="icon-btn" onClick={() => uiActions.closeBotModal()} aria-label="关闭">
+          <button type="button" className="icon-btn" onClick={() => uiActions.closeBotModal()} aria-label={t('common.close')}>
             <IconX size={19} />
           </button>
         </header>
@@ -251,29 +255,29 @@ export function BotFormModal() {
           <div className="field-grid two">
             <div>
               <label className="m-field-label" htmlFor="bot-name">
-                Bot 名称 <span className="field-req">*</span>
+                {t('bot.name')} <span className="field-req">*</span>
               </label>
               <input
                 id="bot-name"
                 className={cn('m-input', errors.name && 'has-error')}
                 value={form.name}
                 onChange={(e) => patch({ name: e.target.value })}
-                placeholder="例如：Atlas"
+                placeholder={t('bot.nameExample')}
                 autoFocus
                 data-testid="bot-name-input"
               />
-              {errors.name ? <div className="field-error">{errors.name}</div> : null}
+              {errors.name ? <div className="field-error">{errors.name()}</div> : null}
             </div>
             <div>
               <label className="m-field-label" htmlFor="bot-role">
-                角色定位
+                {t('bot.role')}
               </label>
               <input
                 id="bot-role"
                 className="m-input"
                 value={form.role}
                 onChange={(e) => patch({ role: e.target.value })}
-                placeholder="例如：产品与用户研究搭档"
+                placeholder={t('bot.roleExample')}
                 data-testid="bot-role-input"
               />
             </div>
@@ -281,13 +285,13 @@ export function BotFormModal() {
 
           <div className="field-block">
             <div className="m-field-label">
-              头像与色彩
+              {t('bot.avatarColor')}
               <span className="field-preview">
                 <BotAvatar avatar={form.avatar} accentKey={form.accent} size={26} radius={8} />
               </span>
             </div>
             <div className="identity-picker">
-              <div className="emoji-grid" role="radiogroup" aria-label="选择头像">
+              <div className="emoji-grid" role="radiogroup" aria-label={t('bot.avatar')}>
                 {BOT_EMOJIS.map((emoji) => (
                   <button
                     key={emoji}
@@ -301,7 +305,7 @@ export function BotFormModal() {
                   </button>
                 ))}
               </div>
-              <div className="accent-row" role="radiogroup" aria-label="选择主题色">
+              <div className="accent-row" role="radiogroup" aria-label={t('bot.color')}>
                 {ACCENT_KEYS.map((key) => {
                   const a = ACCENTS[key];
                   return (
@@ -327,8 +331,8 @@ export function BotFormModal() {
 
           <div className="field-block">
             <label className="m-field-label" htmlFor="bot-project">
-              项目记忆目录 <span className="field-req">*</span>
-              <span className="field-label-note">Bot 的会话、任务与文件操作都在此目录中进行</span>
+              {t('bot.memory')} <span className="field-req">*</span>
+              <span className="field-label-note">{t('bot.memoryHint')}</span>
             </label>
             <div className="path-input-row">
               <div className="m-input-wrap" style={{ flex: 1 }}>
@@ -346,27 +350,27 @@ export function BotFormModal() {
                   onBlur={(e) => {
                     if (e.target.value.trim() && !info) void inspect(e.target.value);
                   }}
-                  placeholder="~/Projects/my-project 或绝对路径"
+                  placeholder={t('bot.pathExample')}
                   data-testid="bot-project-input"
                 />
               </div>
               <button type="button" className="btn btn-soft" onClick={() => void chooseFolder()}>
-                <IconFolderOpen size={16} /> 选择目录
+                <IconFolderOpen size={16} /> {t('bot.chooseFolder')}
               </button>
               <button
                 type="button"
                 className="btn btn-soft btn-icon"
                 onClick={() => void inspect(form.projectPath)}
                 disabled={!form.projectPath.trim() || inspecting}
-                aria-label="重新检测目录"
-                title="重新检测目录"
+                aria-label={t('bot.recheck')}
+                title={t('bot.recheck')}
               >
                 {inspecting ? <IconLoader2 size={16} className="spin" /> : <IconRefresh size={16} />}
               </button>
             </div>
-            {errors.projectPath ? <div className="field-error">{errors.projectPath}</div> : null}
+            {errors.projectPath ? <div className="field-error">{errors.projectPath()}</div> : null}
 
-            {inspectError ? <div className="project-inspect error">{inspectError}</div> : null}
+            {inspectError ? <div className="project-inspect error">{inspectError.text()}</div> : null}
 
             {info && info.exists && info.isDir && !inspectError ? (
               <div className="project-inspect" data-testid="project-inspect">
@@ -392,10 +396,10 @@ export function BotFormModal() {
                         <IconFileText size={12} /> AGENTS.md
                       </span>
                     ) : (
-                      <span className="pill pill-neutral">无 AGENTS.md</span>
+                      <span className="pill pill-neutral">{t('bot.noInstructions')}</span>
                     )}
                     {info.topEntries.length > 0 ? (
-                      <span className="pill pill-neutral">{info.topEntries.length} 个条目</span>
+                      <span className="pill pill-neutral">{t('bot.entries', { count: info.topEntries.length })}</span>
                     ) : null}
                   </div>
                 </div>
@@ -414,7 +418,7 @@ export function BotFormModal() {
                       onClick={() => setShowAgentsMd((v) => !v)}
                     >
                       <IconFileText size={13} />
-                      {showAgentsMd ? '收起 AGENTS.md 摘要' : '查看 AGENTS.md 摘要'}
+                      {showAgentsMd ? t('bot.hideSummary') : t('bot.showSummary')}
                     </button>
                     {showAgentsMd ? <pre>{info.agentsMdExcerpt}</pre> : null}
                   </div>
@@ -427,49 +431,50 @@ export function BotFormModal() {
             ) : null}
             {!info && !inspecting && !inspectError ? (
               <div className="m-field-hint">
-                只支持本地文件夹。Nookmoor 会读取目录信息，但不会上传任何项目文件。
+                {t('bot.localOnly')}
               </div>
             ) : null}
           </div>
 
           <div className="field-block">
             <label className="m-field-label" htmlFor="bot-protocol">
-              执行规范
-              <button type="button" className="link-btn" onClick={() => patch({ protocol: DEFAULT_PROTOCOL })}>
-                恢复默认模板
+              {t('bot.instructions')}
+              <button type="button" className="link-btn" onClick={() => patch({ protocol: defaultProtocol() })}>
+                {t('bot.restoreTemplate')}
               </button>
             </label>
             <textarea
+              ref={bindTextarea}
               id="bot-protocol"
               className="m-input protocol-textarea"
               value={form.protocol}
               onChange={(e) => patch({ protocol: e.target.value })}
               rows={6}
-              placeholder="描述这个 Bot 的角色、做事方式与交付偏好…"
+              placeholder={t('bot.instructionsHint')}
               data-testid="bot-protocol-input"
             />
             <div className="m-field-hint">
-              每次聊天或派发任务时，这段规范都会随消息一起交给 ACP Agent；任务面板中的卡片将严格按它执行并交付结果。
+              {t('bot.instructionsInfo')}
             </div>
           </div>
 
           <div className="field-block">
             <label className="m-field-label">
-              默认模型
-              <span className="field-label-note">通过 ACP 协议调用的 Agent 代理</span>
+              {t('settings.defaultModel')}
+              <span className="field-label-note">{t('bot.modelInfo')}</span>
             </label>
             <Select
               className="nookmoor-select"
               data={(data?.profiles ?? []).map((p) => ({
                 value: p.id,
-                label: p.enabled ? p.name : `${p.name}（已停用）`,
+                label: p.enabled ? p.name : t('model.disabledName', { name: p.name }),
               }))}
               value={form.modelId || null}
               onChange={(value) => patch({ modelId: value ?? '' })}
-              placeholder="选择默认模型"
+              placeholder={t('bot.pickDefault')}
               checkIconPosition="right"
               allowDeselect={false}
-              error={errors.modelId}
+              error={errors.modelId?.()}
               data-testid="bot-model-select"
             />
           </div>
@@ -477,15 +482,15 @@ export function BotFormModal() {
 
         <footer className="form-modal-foot">
           <span className="form-modal-foot-note">
-            {editing ? '修改项目目录不会迁移历史对话与任务。' : '创建后可以随时调整规范、头像与默认模型。'}
+            {editing ? t('bot.historyHint') : t('bot.editLater')}
           </span>
           <div className="form-modal-foot-actions">
             <button type="button" className="btn btn-soft" onClick={() => uiActions.closeBotModal()} disabled={saving}>
-              取消
+              {t('common.cancel')}
             </button>
             <button type="button" className="btn btn-ink" onClick={() => void submit()} disabled={saving} data-testid="bot-save">
               {saving ? <IconLoader2 size={16} className="spin" /> : null}
-              {editing ? '保存修改' : '创建 Bot'}
+              {editing ? t('common.saveChanges') : t('bot.create')}
             </button>
           </div>
         </footer>

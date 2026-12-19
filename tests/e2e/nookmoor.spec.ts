@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
+test.use({ locale: 'zh-CN' });
+
 const MOD_ENTER = process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter';
 
 async function waitForTurn(page: Page, composerTestId: string) {
@@ -414,7 +416,7 @@ test.describe('Nookmoor desktop workspace (browser preview engine)', () => {
     await expect(card.getByTestId('task-live')).toBeVisible();
     const children = card.getByTestId('task-live-children');
     await expect(children).toBeVisible({ timeout: 5_000 });
-    await expect(children).toContainText('已派发 3 个子 ACP');
+    await expect(card.getByTestId('task-child-counts')).toHaveAccessibleName(/已派发 3 个子 ACP/);
     // Only in-progress children are shown, max 2 at a time.
     await expect(card.getByTestId('task-live-child')).toHaveCount(2);
     await expect(card.getByTestId('task-live-child').first()).toContainText(/代码检索|实现改动|构建验证/);

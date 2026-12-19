@@ -25,7 +25,25 @@
   --paper-3: #e5e0d5;
   --surface: #fcfbf8;
   --surface-2: #f8f6f1;
-  --white: #ffffff;
+  --panel-rgb: 255, 255, 255;
+  --panel: rgb(var(--panel-rgb));
+  --panel-hover: #fffefc;
+  --segmented: #e9e5db;
+  --heading: var(--ink-900);
+  --ink-rgb: 22, 33, 28;
+  --focus-line: #b4cbbd;
+  --quote-bg: #f3f6f1;
+  --permission-bg: #fffaf3;
+  --green-strong: #236c49;
+  --blue-strong: #3654b4;
+  --lime-text: #3d5c17;
+  --lime-muted: #637340;
+  --lime-soft: #f3f8e2;
+  --lime-hover: #e6f3bd;
+  --lime-line: #d8e8ad;
+  --lime-strong-line: #b9d485;
+  --overlay: rgba(16, 25, 20, 0.36);
+  --app-glow: rgba(201, 242, 107, 0.17);
 
   --line: #e6e1d6;
   --line-strong: #d5cfc1;
@@ -68,6 +86,66 @@
   --sidebar-w: 274px;
 
   color-scheme: light;
+}
+
+/* Dark surfaces step up from the page to sheets and raised controls. */
+:root[data-mantine-color-scheme='dark'] {
+  color-scheme: dark;
+  --paper: #131916;
+  --paper-2: #2b3630;
+  --paper-3: #3a483f;
+  --surface: #1b231f;
+  --surface-2: #19211d;
+  --panel-rgb: 34, 44, 39;
+  --panel-hover: #303d35;
+  --segmented: #111713;
+  --heading: #f3f7ee;
+  --ink-rgb: 224, 238, 228;
+  --focus-line: #699e83;
+  --quote-bg: #27372e;
+  --permission-bg: #382d20;
+  --line: #39483f;
+  --line-strong: #546458;
+  --line-soft: #313c36;
+  --text: #e4ede6;
+  --text-2: #c8d5cd;
+  --text-muted: #acbcb1;
+  --text-faint: #96a89b;
+
+  --moss-700: #b4e7cc;
+  --moss-600: #91d7b0;
+  --moss-500: #6abb91;
+  --moss-100: #263f33;
+  --lime-100: #2d3e22;
+  --lime-soft: #293821;
+  --lime-hover: #3a5028;
+  --lime-text: #d1efa1;
+  --lime-muted: #b5ca98;
+  --lime-line: #435934;
+  --lime-strong-line: #769e48;
+
+  --amber: #f4ad66;
+  --amber-strong: #ffca8c;
+  --amber-bg: #3e3022;
+  --amber-line: #6b4b29;
+  --red: #ff9687;
+  --red-strong: #ffb4a9;
+  --red-bg: #402927;
+  --red-line: #71413b;
+  --blue: #88b1ff;
+  --blue-strong: #aacaff;
+  --blue-bg: #233449;
+  --blue-line: #395779;
+  --green: #79d3a5;
+  --green-strong: #9de4bb;
+  --green-bg: #1c382c;
+  --green-line: #315944;
+
+  --app-glow: rgba(179, 227, 119, 0.055);
+  --overlay: rgba(3, 8, 5, 0.63);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.13), 0 14px 34px -22px rgba(0, 0, 0, 0.42);
+  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.17), 0 22px 44px -22px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.26), 0 24px 60px -20px rgba(0, 0, 0, 0.56);
 }
 
 html.is-tauri {
@@ -149,7 +227,7 @@ ol {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(22, 33, 28, 0.18) transparent;
+  scrollbar-color: rgba(var(--ink-rgb), 0.18) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -162,14 +240,14 @@ ol {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(22, 33, 28, 0.16);
+  background: rgba(var(--ink-rgb), 0.16);
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(22, 33, 28, 0.32);
+  background: rgba(var(--ink-rgb), 0.32);
   background-clip: content-box;
   border: 2px solid transparent;
 }
@@ -231,7 +309,7 @@ ol {
 }
 
 .btn-soft {
-  background: var(--white);
+  background: var(--panel);
   border-color: var(--line);
   color: var(--text);
   box-shadow: 0 1px 2px rgba(18, 28, 23, 0.03);
@@ -239,7 +317,7 @@ ol {
 
 .btn-soft:hover:not(:disabled) {
   border-color: var(--line-strong);
-  background: #fffefc;
+  background: var(--panel-hover);
 }
 
 .btn-ghost {
@@ -248,7 +326,7 @@ ol {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: rgba(22, 33, 28, 0.055);
+  background: rgba(var(--ink-rgb), 0.055);
   color: var(--text);
 }
 
@@ -324,7 +402,7 @@ ol {
 }
 
 .icon-btn:hover:not(:disabled) {
-  background: rgba(22, 33, 28, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
   color: var(--text);
 }
 
@@ -370,20 +448,20 @@ ol {
 
 .pill-done {
   background: var(--green-bg);
-  color: #236c49;
+  color: var(--green-strong);
   border-color: var(--green-line);
 }
 
 .pill-review {
-  background: #f3f8e2;
-  color: #41601a;
-  border-color: #d8e8ad;
+  background: var(--lime-soft);
+  color: var(--lime-text);
+  border-color: var(--lime-line);
 }
 
 .pill-running {
   background: var(--lime-100);
-  color: #3d5c17;
-  border-color: #dcebb4;
+  color: var(--lime-text);
+  border-color: var(--lime-line);
 }
 
 .pill-approval {
@@ -399,7 +477,7 @@ ol {
 }
 
 .pill-neutral {
-  background: #eeebe3;
+  background: var(--paper-2);
   color: var(--text-muted);
 }
 
@@ -415,7 +493,7 @@ ol {
 
 .pill-blue {
   background: var(--blue-bg);
-  color: #3654b4;
+  color: var(--blue-strong);
   border-color: var(--blue-line);
 }
 
@@ -430,8 +508,8 @@ ol {
 .code-inline {
   font-family: var(--font-mono);
   font-size: 0.88em;
-  background: rgba(22, 33, 28, 0.06);
-  color: var(--ink-800);
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--heading);
   padding: 1.5px 5px;
   border-radius: 5px;
   word-break: break-all;
@@ -446,7 +524,7 @@ ol {
   padding: 0 5px;
   border-radius: 5px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--panel);
   color: var(--text-faint);
   font-family: var(--font-mono);
   font-size: 10px;
@@ -548,7 +626,7 @@ ol {
 /* -------------------------------- primitives ------------------------------- */
 
 .surface-card {
-  background: var(--white);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
@@ -605,12 +683,12 @@ ol {
 
 .mantine-Modal-overlay,
 .mantine-Drawer-overlay {
-  background: rgba(16, 25, 20, 0.36) !important;
+  background: var(--overlay) !important;
   backdrop-filter: blur(4px);
 }
 
 .mantine-Menu-dropdown {
-  background: var(--white) !important;
+  background: var(--panel) !important;
   border: 1px solid var(--line) !important;
   box-shadow: var(--shadow-pop) !important;
   border-radius: 14px !important;
@@ -643,7 +721,7 @@ ol {
 }
 
 .mantine-Notification-root {
-  background: var(--white) !important;
+  background: var(--panel) !important;
   border: 1px solid var(--line) !important;
   border-radius: 16px !important;
   box-shadow: var(--shadow-pop) !important;
@@ -684,7 +762,7 @@ ol {
   height: 40px;
   border-radius: 12px;
   border: 1px solid var(--line);
-  background: var(--white);
+  background: var(--panel);
   padding: 0 12px;
   font-size: 13.5px;
   color: var(--text);
@@ -746,7 +824,7 @@ textarea.m-input {
 .nookmoor-textarea .mantine-Textarea-input {
   border-radius: 12px;
   border-color: var(--line);
-  background: var(--white);
+  background: var(--panel);
   font-size: 13.5px;
   font-family: var(--font-sans);
 }
@@ -773,4 +851,32 @@ textarea.m-input {
 
 .mantine-Switch-input:checked + .mantine-Switch-track {
   background: var(--moss-600) !important;
+}
+
+/* Use the lighter brand colors as the foreground on dark surfaces. */
+:root[data-mantine-color-scheme='dark'] .btn-ink {
+  background: var(--lime-400);
+  color: var(--ink-950);
+}
+
+:root[data-mantine-color-scheme='dark'] .btn-ink:hover:not(:disabled) {
+  background: var(--lime-300);
+}
+
+:root[data-mantine-color-scheme='dark'] :is(.btn-danger, .btn-amber, .bot-seg-badge.approval) {
+  color: var(--ink-950);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Tooltip-tooltip {
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Switch-thumb {
+  background: var(--text);
+}
+
+:root[data-mantine-color-scheme='dark'] .mantine-Switch-input:checked + .mantine-Switch-track .mantine-Switch-thumb {
+  background: var(--ink-950);
+  border-color: var(--ink-950);
 }
