@@ -138,6 +138,8 @@ pnpm tauri build      # 按当前平台打包
 pnpm desktop:build    # 仅 macOS，生成 Nookmoor.app
 ```
 
+GitHub Actions 三端试包、版本标签正式发版与 macOS 签名 Secrets 配置见[发布指南](RELEASING.md)。
+
 桌面端会真实启动本地 ACP 进程。首次启动时，Nookmoor 会在 `~/Nookmoor/` 下创建三个示例项目（`atlas-research`、`aurora-web`、`muse-studio`，已存在则不会覆盖）并写入示例 Bot、任务卡片与对话；默认模型为 **OpenCode**，同时预置 **Codex / Claude Code / Gemini CLI / Kimi Code / MiniMax Code / 反重力**。
 
 - OpenCode 直接使用本机 `opencode acp`。

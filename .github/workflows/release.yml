@@ -1,16 +1,20 @@
 name: Release builds
 
-# Explicitly pushed version tags only (vX.Y.Z or vX.Y.Z-prerelease). Branch
-# pushes never trigger this workflow. Non-version tags are rejected by the
-# `tag` job and do not build or publish anything.
-#
-# No private signing credentials are required: macOS builds use an ad-hoc
-# signature (not Developer ID-signed and not notarized), and Windows/Linux
-# installers are unsigned. The `publish` job creates/updates the GitHub Release
-# only after security scans and all platform builds succeed.
+# Two supported entry points:
+# - workflow_dispatch on a branch: manual dry run. Builds ad-hoc-signed macOS
+#   ARM64 DMG, unsigned Windows x64 NSIS and Linux x64 AppImage/.deb, uploads
+#   them as workflow artifacts, never reads Apple secrets and never publishes.
+# - push of a non-deleted vX.Y.Z or vX.Y.Z-prerelease tag: runs the security
+#   scans, builds all platforms, signs/notarizes/staples/verifies the macOS
+#   DMG with Developer ID Application (team HZ49BJQD92), and only then
+#   publishes the four installers as a GitHub Release.
+# Branch pushes, pull requests, deleted tags and invalid version tags never
+# reach the publish job.
+
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,41 +24,59 @@ permissions:
   contents: read
 
 jobs:
-  tag:
-    name: Validate release tag
+  validate:
+    name: Validate release trigger
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     outputs:
-      is_version: ${{ steps.check.outputs.is_version }}
+      build: ${{ steps.check.outputs.build }}
+      release: ${{ steps.check.outputs.release }}
     steps:
-      - name: Check tag format
+      - name: Check event and tag format
         id: check
         shell: bash
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
-            echo '::error::Release workflow must run from a tag ref.'
-            exit 1
-          fi
-          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
-            echo "is_version=true" >> "$GITHUB_OUTPUT"
-            echo "Version tag: $TAG"
+          build=false
+          release=false
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$REF" != refs/heads/* ]]; then
+              echo "::error::Manual Release builds must run against a branch ref (for example --ref main)."
+              exit 1
+            fi
+            build=true
+            echo "::notice::Manual dry run: building ad-hoc-signed/unsigned packages without Apple credentials or publishing."
+          elif [[ "$EVENT_NAME" == "push" && "$REF" == refs/tags/* ]]; then
+            if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+              build=true
+              release=true
+              echo "Version tag: $TAG (official signed release path)"
+            else
+              echo "::notice::Tag '$TAG' is not a vX.Y.Z or vX.Y.Z-prerelease version tag; skipping build and release publication."
+            fi
           else
-            echo "is_version=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Tag '$TAG' is not a vX.Y.Z or vX.Y.Z-prerelease version tag; skipping build and release publication."
+            echo "::notice::Unsupported trigger '$EVENT_NAME' for '$REF'; skipping build and release publication."
           fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
   security:
-    needs: tag
-    if: needs.tag.outputs.is_version == 'true'
+    needs: validate
+    if: ${{ !github.event.deleted && needs.validate.outputs.build == 'true' }}
     uses: ./.github/workflows/security.yml
 
   build:
-    needs: [tag, security]
-    if: needs.tag.outputs.is_version == 'true'
+    needs: [validate, security]
+    if: ${{ !github.event.deleted && needs.validate.outputs.build == 'true' }}
     name: Package (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
+    env:
+      MACOS_TEAM_ID: HZ49BJQD92
+      MACOS_SIGNING_IDENTITY: "Developer ID Application: Chengdu Yudouzi Network Technology Co., Ltd (HZ49BJQD92)"
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +85,6 @@ jobs:
             runner: macos-15
             args: --target aarch64-apple-darwin --bundles dmg
             rust_targets: aarch64-apple-darwin
-            signing_identity: "-"
             files: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           - platform: Windows-x64
             runner: windows-latest
@@ -105,38 +126,137 @@ jobs:
         timeout-minutes: 6
         run: pnpm install --frozen-lockfile --config.fetch-timeout=30000 --config.fetch-retries=1
 
-      # No private signing credentials are referenced. macOS uses an ad-hoc
-      # signature; Windows installers are explicitly unsigned.
-      - name: Build installers
+      # Manual runs and non-macOS builds never reference Apple secrets.
+      - name: Build installers (manual test or non-macOS)
+        if: ${{ runner.os != 'macOS' || needs.validate.outputs.release != 'true' }}
         env:
-          APPLE_SIGNING_IDENTITY: ${{ matrix.signing_identity }}
+          APPLE_SIGNING_IDENTITY: "-"
         run: pnpm exec tauri build ${{ matrix.args }}
 
-      - name: Verify the macOS disk image and app signatures
+      # Secrets are injected only into this step on the official signed path.
+      - name: Build Developer ID-signed macOS installer
+        if: ${{ runner.os == 'macOS' && needs.validate.outputs.release == 'true' }}
+        shell: bash
+        timeout-minutes: 90
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ env.MACOS_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          missing=0
+          if [[ -z "${APPLE_CERTIFICATE:-}" ]]; then
+            echo '::error::Missing required repository secret APPLE_CERTIFICATE for a Developer ID release build.'
+            missing=1
+          fi
+          if [[ -z "${APPLE_CERTIFICATE_PASSWORD:-}" ]]; then
+            echo '::error::Missing required repository secret APPLE_CERTIFICATE_PASSWORD for a Developer ID release build.'
+            missing=1
+          fi
+          if [[ "$missing" -ne 0 ]]; then
+            echo '::error::Missing Apple signing secrets; refusing to fall back to an unsigned macOS build.'
+            exit 1
+          fi
+          pnpm exec tauri build ${{ matrix.args }}
+
+      - name: Verify macOS disk image and app signatures
+        id: macos_dmg
         if: runner.os == 'macOS'
         shell: bash
         working-directory: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
+        env:
+          IS_RELEASE: ${{ needs.validate.outputs.release }}
+          MACOS_TEAM_ID: HZ49BJQD92
         run: |
+          set -euo pipefail
           shopt -s nullglob
           images=(./*.dmg)
-          if [[ "${#images[@]}" != 1 ]]; then
+          if [[ "${#images[@]}" -ne 1 ]]; then
             echo '::error::Expected exactly one macOS DMG.'
             exit 1
           fi
           dmg="${images[0]}"
-          codesign --force --sign - "$dmg"
-          codesign --verify --strict "$dmg"
+          requirement="anchor apple generic and certificate leaf[subject.OU] = \"$MACOS_TEAM_ID\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+          if [[ "$IS_RELEASE" == "true" ]]; then
+            codesign --verify --strict "$dmg"
+            codesign --verify --strict --test-requirement "=$requirement" "$dmg"
+          else
+            codesign --force --sign - "$dmg"
+            codesign --verify --strict "$dmg"
+          fi
           mount_point=$(mktemp -d)
           trap 'hdiutil detach "$mount_point" >/dev/null 2>&1 || true; rmdir "$mount_point" 2>/dev/null || true' EXIT
           hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_point"
           app="$mount_point/Nookmoor.app"
           codesign --verify --deep --strict --all-architectures "$app"
           architectures=$(lipo -archs "$app/Contents/MacOS/nookmoor")
-          if [[ "$architectures" != arm64 ]]; then
+          if [[ "$architectures" != "arm64" ]]; then
             echo "::error::Expected an arm64 Nookmoor.app, got $architectures."
             exit 1
           fi
-          codesign -dv --arch arm64 "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+          if [[ "$IS_RELEASE" == "true" ]]; then
+            codesign --verify --strict --test-requirement "=$requirement" "$app"
+            info=$(codesign -dv --verbose=4 "$app" 2>&1)
+            if ! grep -F 'Authority=Developer ID Application:' <<< "$info" >/dev/null; then
+              echo '::error::macOS app is not signed with a Developer ID Application certificate.'
+              exit 1
+            fi
+            if ! grep -Fx "TeamIdentifier=$MACOS_TEAM_ID" <<< "$info" >/dev/null; then
+              echo "::error::macOS app team identifier does not match $MACOS_TEAM_ID."
+              exit 1
+            fi
+            if grep -Fx 'Signature=adhoc' <<< "$info" >/dev/null; then
+              echo '::error::macOS release app must not use an ad-hoc signature.'
+              exit 1
+            fi
+          else
+            codesign -dv --arch arm64 "$app" 2>&1 | grep -Fx 'Signature=adhoc'
+          fi
+          printf 'path=%s/%s\n' "$PWD" "${dmg#./}" >> "$GITHUB_OUTPUT"
+
+      - name: Notarize, staple and verify the macOS DMG
+        if: ${{ runner.os == 'macOS' && needs.validate.outputs.release == 'true' }}
+        shell: bash
+        timeout-minutes: 120
+        env:
+          DMG_PATH: ${{ steps.macos_dmg.outputs.path }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          MACOS_TEAM_ID: HZ49BJQD92
+        run: |
+          set -euo pipefail
+          missing=0
+          if [[ -z "${DMG_PATH:-}" ]]; then
+            echo '::error::Missing DMG path from signature verification step.'
+            missing=1
+          fi
+          if [[ -z "${APPLE_ID:-}" ]]; then
+            echo '::error::Missing required repository secret APPLE_ID for notarization.'
+            missing=1
+          fi
+          if [[ -z "${APPLE_PASSWORD:-}" ]]; then
+            echo '::error::Missing required repository secret APPLE_PASSWORD for notarization.'
+            missing=1
+          fi
+          if [[ "$missing" -ne 0 ]]; then
+            echo '::error::Missing Apple notarization secrets; refusing to publish an un-notarized macOS build.'
+            exit 1
+          fi
+          auth=(--apple-id "$APPLE_ID" --team-id "$MACOS_TEAM_ID" --password "$APPLE_PASSWORD")
+          submission_id=$(xcrun notarytool submit "$DMG_PATH" "${auth[@]}" --output-format json | jq -er '.id')
+          printf 'Apple notarization submission: %s\n' "$submission_id"
+          if ! result=$(xcrun notarytool wait "$submission_id" "${auth[@]}" --timeout 110m --output-format json) ||
+            ! jq -e '.status == "Accepted"' <<< "$result" >/dev/null; then
+            printf '%s\n' "$result"
+            xcrun notarytool log "$submission_id" "${auth[@]}" || true
+            echo '::error::Apple notarization did not return Accepted.'
+            exit 1
+          fi
+          printf '%s\n' "$result"
+          xcrun stapler staple "$DMG_PATH"
+          xcrun stapler validate "$DMG_PATH"
+          spctl --assess --type open --context context:primary-signature --verbose=4 "$DMG_PATH"
+          codesign --verify --strict "$DMG_PATH"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -148,12 +268,14 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: [tag, build]
-    if: needs.tag.outputs.is_version == 'true'
-    runs-on: ubuntu-latest
+    needs: [validate, build]
+    if: ${{ !github.event.deleted && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && needs.validate.outputs.release == 'true' }}
+    runs-on: macos-15
     # Only this job may create/update the GitHub Release and upload assets.
     permissions:
       contents: write
+    env:
+      MACOS_TEAM_ID: HZ49BJQD92
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -170,22 +292,65 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          MACOS_TEAM_ID: HZ49BJQD92
         run: |
           set -euo pipefail
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
             echo "::error::Refusing to publish non-version tag: $TAG"
             exit 1
           fi
-          shopt -s globstar nullglob
-          dmg=(packages/**/*.dmg)
-          exe=(packages/**/*-setup.exe)
-          appimage=(packages/**/*.AppImage)
-          deb=(packages/**/*.deb)
+
+          MOUNT_POINT=""
+          VERIFY_DIR=""
+          cleanup() {
+            if [[ -n "${MOUNT_POINT:-}" ]]; then
+              hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1 || true
+              rmdir "$MOUNT_POINT" 2>/dev/null || true
+              MOUNT_POINT=""
+            fi
+            if [[ -n "${VERIFY_DIR:-}" ]]; then
+              rm -rf "$VERIFY_DIR"
+              VERIFY_DIR=""
+            fi
+          }
+          trap cleanup EXIT
+
+          dmg=()
+          while IFS= read -r file; do dmg+=("$file"); done < <(find packages -type f -name '*.dmg' | sort)
+          exe=()
+          while IFS= read -r file; do exe+=("$file"); done < <(find packages -type f -name '*-setup.exe' | sort)
+          appimage=()
+          while IFS= read -r file; do appimage+=("$file"); done < <(find packages -type f -name '*.AppImage' | sort)
+          deb=()
+          while IFS= read -r file; do deb+=("$file"); done < <(find packages -type f -name '*.deb' | sort)
           if [[ "${#dmg[@]}" -ne 1 || "${#exe[@]}" -ne 1 || "${#appimage[@]}" -ne 1 || "${#deb[@]}" -ne 1 ]]; then
             echo "::error::Expected one DMG, one NSIS installer, one AppImage and one .deb; got dmg=${#dmg[@]} exe=${#exe[@]} appimage=${#appimage[@]} deb=${#deb[@]}."
             exit 1
           fi
           assets=("${dmg[0]}" "${exe[0]}" "${appimage[0]}" "${deb[0]}")
+
+          requirement="anchor apple generic and certificate leaf[subject.OU] = \"$MACOS_TEAM_ID\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+          verify_release_dmg() {
+            local file="$1"
+            codesign --verify --strict "$file"
+            codesign --verify --strict --test-requirement "=$requirement" "$file"
+            xcrun stapler validate "$file"
+            spctl --assess --type open --context context:primary-signature --verbose=4 "$file"
+            MOUNT_POINT=$(mktemp -d)
+            hdiutil attach "$file" -readonly -nobrowse -mountpoint "$MOUNT_POINT" >/dev/null
+            architectures=$(lipo -archs "$MOUNT_POINT/Nookmoor.app/Contents/MacOS/nookmoor")
+            codesign --verify --deep --strict --all-architectures "$MOUNT_POINT/Nookmoor.app"
+            hdiutil detach "$MOUNT_POINT" >/dev/null
+            rmdir "$MOUNT_POINT" 2>/dev/null || true
+            MOUNT_POINT=""
+            if [[ "$architectures" != "arm64" ]]; then
+              echo "::error::Release DMG is not a valid arm64 Nookmoor build: $file ($architectures)"
+              return 1
+            fi
+          }
+
+          # Verify the newly built DMG before touching any GitHub Release state.
+          verify_release_dmg "${dmg[0]}"
 
           # Stable version tags are latest; prerelease version tags stay prereleases.
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -200,9 +365,20 @@ jobs:
             release_exists=true
           fi
 
-          # Never rewrite assets that already exist on a public release. Upload
-          # only missing assets, then leave the public release as-is.
+          # Existing public release: never rewrite published assets. Verify any
+          # existing DMG is Developer ID-signed, notarized and arm64 before
+          # accepting it; upload only missing assets.
           if [[ "$release_exists" == true ]] && jq -e '.isDraft == false' <<< "$release" >/dev/null; then
+            existing_dmgs=$(jq -r '.assets[].name | select(endswith(".dmg"))' <<< "$release")
+            while IFS= read -r existing_dmg; do
+              [[ -n "$existing_dmg" ]] || continue
+              echo "Verifying existing public macOS asset: $existing_dmg"
+              VERIFY_DIR=$(mktemp -d)
+              gh release download "$TAG" --pattern "$existing_dmg" --dir "$VERIFY_DIR"
+              verify_release_dmg "$VERIFY_DIR/$existing_dmg"
+              rm -rf "$VERIFY_DIR"
+              VERIFY_DIR=""
+            done <<< "$existing_dmgs"
             for asset in "${assets[@]}"; do
               name="${asset##*/}"
               if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
@@ -215,26 +391,32 @@ jobs:
             exit 0
           fi
 
+          # Draft retries discard the old draft so unverified assets can never
+          # be promoted to a public release.
+          if [[ "$release_exists" == true ]] && jq -e '.isDraft == true' <<< "$release" >/dev/null; then
+            echo "Deleting stale draft release $TAG before republishing verified assets."
+            gh release delete "$TAG" --yes
+            release_exists=false
+          fi
+
           if [[ "$release_exists" == false ]]; then
             notes_file="docs/releases/$TAG.md"
             if [[ -f "$notes_file" ]]; then
               notes_flags=(--notes-file "$notes_file")
             else
-              notes_flags=(--generate-notes --notes 'macOS ARM64 DMG 使用 ad-hoc 签名，未使用 Developer ID 签名且未经 Apple 公证；Windows x64 安装包未签名；Linux x64 提供 AppImage 与 .deb。')
+              notes_flags=(--generate-notes --notes 'macOS ARM64 DMG 使用 Developer ID Application 签名并已通过 Apple 公证与 Gatekeeper 验证；Windows x64 NSIS 安装包未签名；Linux x64 提供 AppImage 与 .deb。')
             fi
             gh release create "$TAG" --verify-tag --draft --title "Nookmoor $TAG" "${notes_flags[@]}"
-            release=$(gh release view "$TAG" --json isDraft,assets)
           fi
 
-          # Draft release (new or from an earlier interrupted run): upload
-          # missing assets without --clobber, then publish it with draft=false.
+          # Fresh draft: upload all four newly verified assets without overwrite.
+          gh release upload "$TAG" "${assets[@]}"
+          release=$(gh release view "$TAG" --json isDraft,assets)
           for asset in "${assets[@]}"; do
             name="${asset##*/}"
-            if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
-              echo "Keeping existing draft asset: $name"
-            else
-              gh release upload "$TAG" "$asset"
-              release=$(gh release view "$TAG" --json isDraft,assets)
+            if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name and (.size // 0) > 0)' <<< "$release" >/dev/null; then
+              echo "::error::Release $TAG is missing uploaded asset $name; leaving release as draft."
+              exit 1
             fi
           done
           gh release edit "$TAG" --draft=false "${release_flags[@]}"

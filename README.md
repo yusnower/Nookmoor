@@ -47,7 +47,7 @@ On first launch, Nookmoor creates three example projects under `~/Nookmoor/`. Op
 
 ![Agent, model and reasoning options in the browser preview](docs/screenshots/model-picker.png)
 
-Run `pnpm tauri build` to package the app for your platform. On macOS, `pnpm desktop:build` builds just the app bundle.
+Run `pnpm tauri build` to package the app for your platform. On macOS, `pnpm desktop:build` builds just the app bundle. See the [Chinese release guide](docs/RELEASING.md) for manual test builds and tag-triggered releases.
 
 ## Data and permissions
 
