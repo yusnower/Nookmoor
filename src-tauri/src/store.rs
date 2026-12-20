@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use uuid::Uuid;
 
-pub const APP_VERSION: &str = "0.1.0";
+pub const APP_VERSION: &str = "0.0.1";
 pub const DATA_FILE: &str = "nookmoor-data.json";
 pub const LEGACY_DATA_FILE: &str = "hive-data.json";
 pub const LEGACY_IDENTIFIER: &str = "dev.hive.desktop";

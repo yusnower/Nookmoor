@@ -27,7 +27,7 @@ body:
     attributes:
       label: Nookmoor 版本
       description: 在 GitHub Releases / 应用包版本或设置中查看。
-      placeholder: "0.1.0"
+      placeholder: "0.0.1"
     validations:
       required: true
 

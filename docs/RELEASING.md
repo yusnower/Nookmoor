@@ -24,7 +24,7 @@ gh workflow run release.yml --ref main
 2. 创建并推送版本标签（本指南不自动创建标签）：
 
 ```sh
-TAG=v0.1.0              # 预发布版示例：TAG=v0.1.0-beta.1
+TAG=v0.0.1              # 预发布版示例：TAG=v0.0.1-beta.1
 git tag "$TAG"
 git push origin "$TAG"
 ```

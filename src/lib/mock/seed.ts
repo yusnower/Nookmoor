@@ -1184,7 +1184,7 @@ export function createSeedData(dataDir = 'Browser preview · localStorage'): App
     meta: {
       dataDir,
       runtime: 'web',
-      version: '0.1.0',
+      version: '0.0.1',
       desktop: false,
     },
   };

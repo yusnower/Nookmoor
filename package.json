@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "repository": "github:yusnower/Nookmoor",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Nookmoor — an ACP-native desktop workspace for project-bound bots and task cards",
   "type": "module",
   "scripts": {
