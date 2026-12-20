@@ -355,15 +355,23 @@ jobs:
             release_flags=(--prerelease --latest=false)
           fi
 
-          release_json() {
+          read_release_by_id() {
+            local id="$1"
             local raw
-            raw=$(gh release view "$TAG" --json isDraft,assets) || return 1
-            # Asset digests are present in current gh; fall back to the REST API
-            # if the runner's gh omits them from the assets JSON.
-            if jq -e '[.assets[] | select(.digest == null or .digest == "")] | length > 0' <<< "$raw" >/dev/null; then
-              raw=$(gh api "repos/$GH_REPO/releases/tags/$TAG" | jq '{isDraft: .draft, assets: [.assets[] | {name: .name, digest: .digest}]}') || return 1
+            raw=$(gh api "repos/$GH_REPO/releases/$id") || return 1
+            if ! jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$raw" >/dev/null; then
+              return 1
             fi
-            printf '%s\n' "$raw"
+            jq '{isDraft: .draft, assets: [.assets[] | {name: .name, digest: .digest}], body: .body}' <<< "$raw"
+          }
+
+          release_database_id() {
+            local id
+            id=$(gh release view "$TAG" --json databaseId --jq '.databaseId') || return 1
+            if [[ ! "$id" =~ ^[0-9]+$ ]]; then
+              return 1
+            fi
+            printf '%s\n' "$id"
           }
 
           sha256_file() {
@@ -395,8 +403,27 @@ jobs:
 
           release_exists=false
           release=""
-          if release=$(release_json); then
+          release_id=""
+          release_lookup_err=$(mktemp)
+          if release_id=$(gh release view "$TAG" --json databaseId --jq '.databaseId' 2>"$release_lookup_err"); then
+            rm -f "$release_lookup_err"
+            if [[ ! "$release_id" =~ ^[0-9]+$ ]]; then
+              echo "::error::gh release view returned invalid databaseId '$release_id' for release $TAG; refusing to modify it."
+              exit 1
+            fi
             release_exists=true
+            if ! release=$(read_release_by_id "$release_id"); then
+              echo "::error::Failed to read or validate release $TAG (ID $release_id) from GitHub API; refusing to modify or recreate it."
+              exit 1
+            fi
+          else
+            release_lookup_message=$(cat "$release_lookup_err")
+            rm -f "$release_lookup_err"
+            if ! grep -Eqi 'release not found' <<< "$release_lookup_message"; then
+              echo "::error::Failed to look up release $TAG; refusing to create or modify a release."
+              printf '%s\n' "$release_lookup_message" >&2
+              exit 1
+            fi
           fi
 
           # Existing public release: never rewrite published assets. Verify any
@@ -437,7 +464,14 @@ jobs:
               notes_flags=(--generate-notes --notes 'macOS ARM64 DMG 使用 Developer ID Application 签名并已通过 Apple 公证与 Gatekeeper 验证；Windows x64 NSIS 安装包未签名；Linux x64 提供 AppImage 与 .deb。')
             fi
             gh release create "$TAG" --verify-tag --draft --title "Nookmoor $TAG" "${notes_flags[@]}"
-            release=$(release_json)
+            if ! release_id=$(release_database_id); then
+              echo "::error::Created draft release $TAG could not be read back reliably; stopping without uploading or publishing."
+              exit 1
+            fi
+            if ! release=$(read_release_by_id "$release_id"); then
+              echo "::error::Failed to read created draft release $TAG (ID $release_id) via GitHub API; stopping without modifying it."
+              exit 1
+            fi
           else
             if ! jq -e '.isDraft == true' <<< "$release" >/dev/null; then
               echo "::error::Release $TAG is neither a draft nor a public release in a supported state; refusing to modify it."
@@ -482,7 +516,14 @@ jobs:
 
           # Final gate: the target must still be a draft containing *only* the
           # four verified files with matching SHA-256 digests before promotion.
-          release=$(release_json)
+          if ! release_id=$(release_database_id); then
+            echo "::error::Failed to read release $TAG databaseId before publishing; refusing to publish."
+            exit 1
+          fi
+          if ! release=$(read_release_by_id "$release_id"); then
+            echo "::error::Failed to read or validate release $TAG (ID $release_id) before publishing; refusing to publish."
+            exit 1
+          fi
           if ! jq -e '.isDraft == true' <<< "$release" >/dev/null; then
             echo "::error::Release $TAG is not a draft immediately before publishing; refusing to publish."
             exit 1
