@@ -101,19 +101,20 @@ export function Composer({
   }, [autoFocus]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-    // Only the explicit mod+Enter shortcut sends; plain Enter inserts a newline or continues Markdown lists.
-    if (e.metaKey || e.ctrlKey) {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+    // Enter (or mod+Enter) sends; Shift+Enter inserts a newline or continues Markdown lists.
+    if (e.shiftKey && !e.metaKey && !e.ctrlKey) {
+      const el = e.currentTarget;
+      const next = continueMarkdown(value, el.selectionStart ?? value.length, el.selectionEnd ?? value.length);
+      if (!next) return;
       e.preventDefault();
-      if (canSend) onSend();
+      pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd };
+      onChange(next.value);
       return;
     }
-    const el = e.currentTarget;
-    const next = continueMarkdown(value, el.selectionStart ?? value.length, el.selectionEnd ?? value.length);
-    if (!next) return;
     e.preventDefault();
-    pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd };
-    onChange(next.value);
+    if (e.repeat) return;
+    if (canSend) onSend();
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {

@@ -61,7 +61,7 @@ function matchLinePrefix(before: string): LinePrefixMatch | null {
 }
 
 /**
- * Applies basic Markdown list/quote continuation when Enter is pressed in a textarea.
+ * Applies basic Markdown list/quote continuation when Shift+Enter is pressed in a textarea.
  * Returns null when the line is not a list/quote, or when the selection is not collapsed,
  * so the browser's default newline insertion can take over.
  */
@@ -82,7 +82,7 @@ export function continueMarkdown(
 
   const emptyItem = match.content.trim().length === 0 && after.trim().length === 0;
   if (emptyItem) {
-    // Pressing Enter on an empty list/quote item exits the list by clearing the line.
+    // Pressing Shift+Enter on an empty list/quote item exits the list by clearing the line.
     const value = text.slice(0, lineStart) + text.slice(lineEnd);
     return { value, selectionStart: lineStart, selectionEnd: lineStart };
   }

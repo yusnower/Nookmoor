@@ -1565,11 +1565,12 @@
 }
 
 .composer-quota {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   height: 30px;
-  padding: 0 9px;
+  padding: 0 9px 2px;
   border-radius: 10px;
   border: 1px solid var(--line-soft);
   background: var(--surface-2);
@@ -1579,6 +1580,12 @@
   white-space: nowrap;
   flex: none;
   cursor: default;
+  overflow: hidden;
+}
+
+.composer-quota:focus-visible {
+  outline: 2px solid var(--moss-500);
+  outline-offset: 2px;
 }
 
 .composer-quota.ok .composer-quota-track i {
@@ -1605,24 +1612,14 @@
   background: var(--red);
 }
 
-.composer-quota-label {
-  color: var(--text-muted);
-  font-weight: 600;
-}
-
-.composer-quota.warning .composer-quota-label {
-  color: var(--amber-strong);
-}
-
-.composer-quota.exceeded .composer-quota-label {
-  color: var(--red-strong);
-}
-
 .composer-quota-track {
-  width: 42px;
-  height: 5px;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 2px;
   border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.1);
+  background: rgba(var(--ink-rgb), 0.12);
   overflow: hidden;
 }
 
@@ -1635,6 +1632,31 @@
 
 .composer-quota-value {
   font-variant-numeric: tabular-nums;
+}
+
+.composer-quota-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-quota-reset svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.composer-quota.warning .composer-quota-reset {
+  color: var(--amber-strong);
+  opacity: 0.85;
+}
+
+.composer-quota.exceeded .composer-quota-reset {
+  color: var(--red-strong);
+  opacity: 0.85;
 }
 
 .composer-quota-tip {

@@ -64,6 +64,20 @@ export function formatDateTime(iso?: string | null): string {
   return date.toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+export function formatFullDateTime(iso?: string | null): string {
+  const date = new Date(iso ?? '');
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleString(getLocale(), {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+}
+
 export function decimal(value: number, digits: number): string {
   return formatNumber(value, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }

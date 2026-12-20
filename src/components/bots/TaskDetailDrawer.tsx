@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Drawer } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconCheck, IconX } from '@tabler/icons-react';
-import type { AppData, Bot, ChildAgent, Task, TaskStatus } from '../../types';
+import { IconFlag, IconX } from '@tabler/icons-react';
+import type { AppData, Bot, ChildAgent, ChildAgentStatus, Task, TaskStatus } from '../../types';
 import { bridge } from '../../lib/bridge';
 import { TASK_STATUS_LABEL, enabledProfiles, pickProfile, useAppData, useSetAppData } from '../../lib/appData';
+import { taskAcpSnapshot, taskChildStatus } from '../../lib/taskAcp';
 import { cn, truncate } from '../../lib/format';
 import {
   clearDraft,
@@ -36,6 +37,39 @@ function childStatusLabel(status: ChildAgent['status']): string {
     default:
       return t('status.running');
   }
+}
+
+function ChildAcpCard({
+  child,
+  displayStatus,
+}: {
+  child: ChildAgent;
+  displayStatus: ChildAgentStatus;
+}) {
+  return (
+    <section className="task-acp-card" data-testid="task-acp-child" data-child-status={displayStatus}>
+      <header className="task-acp-card-head">
+        <div className="task-acp-card-title">
+          <strong>{child.name || t('task.child')}</strong>
+          <span className="task-acp-role">{t('task.child')}</span>
+        </div>
+        <span className={cn('task-acp-status', displayStatus)}>{childStatusLabel(displayStatus)}</span>
+      </header>
+      {child.task ? <p className="task-acp-task">{truncate(child.task, 120)}</p> : null}
+      {child.message?.trim() ? <p className="task-acp-message">{child.message}</p> : null}
+      <div className="task-acp-logs">
+        {(child.logs ?? []).length > 0 ? (
+          (child.logs ?? []).map((line, index) => (
+            <div key={index} className="task-acp-log-line">
+              {line}
+            </div>
+          ))
+        ) : (
+          <div className="task-acp-log-line muted">{t('log.empty')}</div>
+        )}
+      </div>
+    </section>
+  );
 }
 
 function mainAcpLogs(task: Task, draft: StreamDraft | undefined, status: TaskStatus): string[] {
@@ -97,10 +131,9 @@ function TaskConversationDrawer({
   const running = !!draft?.running;
   const status = effectiveTaskStatus(task, draft);
   const messages = task.messages ?? [];
-  const subagents = draft?.subagents ?? task.subagents ?? [];
-  const mainRunning = status === 'running' || status === 'waiting_approval';
-  const runningChildren = subagents.filter((child) => child.status === 'running');
-  const runningAcpCount = (mainRunning ? 1 : 0) + runningChildren.length;
+  const acp = taskAcpSnapshot(task, draft, status);
+  const subagents = acp.subagents;
+  const activeAcpCount = acp.activeSessions;
   const mainAcpName = pickProfile(data, task.modelId)?.name ?? task.agentName ?? t('log.main');
   const mainStatusLabel =
     status === 'running'
@@ -184,7 +217,7 @@ function TaskConversationDrawer({
               onClick={() => void confirmComplete()}
               data-testid="task-drawer-complete"
             >
-              <IconCheck size={13} stroke={2.6} /> {t('task.confirm')}
+              <IconFlag size={13} stroke={2.4} /> {t('task.complete')}
             </button>
           ) : null}
           <StatusPill status={status} />
@@ -220,7 +253,7 @@ function TaskConversationDrawer({
         >
           {t('log.title')}
           <span className="task-drawer-tab-count" data-testid="task-drawer-running-count">
-            {runningAcpCount} {t('status.running')}
+            {t('task.runningCount', { count: acp.running })}
           </span>
         </button>
       </div>
@@ -244,11 +277,17 @@ function TaskConversationDrawer({
       ) : (
         <div className="task-acp-view" data-testid="task-acp-view">
           <div className="task-acp-summary">
-            <div>
+            <div className="task-acp-summary-primary">
               <div className="eyebrow">{t('log.current')}</div>
-              <strong data-testid="task-acp-running-summary">{t('log.runningCount', { count: runningAcpCount })}</strong>
+              <strong data-testid="task-acp-child-summary">
+                <span data-testid="task-acp-child-total">{t('log.childCount', { count: acp.total })}</span>
+                <span className="task-acp-summary-sep" aria-hidden="true">/</span>
+                <span data-testid="task-acp-child-running">{t('task.runningCount', { count: acp.running })}</span>
+              </strong>
             </div>
-            <span className="task-acp-summary-note">{t('log.childCount', { count: subagents.length })}</span>
+            <span className="task-acp-summary-note" data-testid="task-acp-running-summary">
+              {t('log.runningCount', { count: activeAcpCount })}
+            </span>
           </div>
 
           <div className="task-acp-list">
@@ -272,28 +311,11 @@ function TaskConversationDrawer({
             </section>
 
             {subagents.map((child) => (
-              <section className="task-acp-card" key={child.id} data-testid="task-acp-child" data-child-status={child.status}>
-                <header className="task-acp-card-head">
-                  <div className="task-acp-card-title">
-                    <strong>{child.name || t('task.child')}</strong>
-                    <span className="task-acp-role">{t('task.child')}</span>
-                  </div>
-                  <span className={cn('task-acp-status', child.status)}>{childStatusLabel(child.status)}</span>
-                </header>
-                {child.task ? <p className="task-acp-task">{truncate(child.task, 120)}</p> : null}
-                {child.message?.trim() ? <p className="task-acp-message">{child.message}</p> : null}
-                <div className="task-acp-logs">
-                  {(child.logs ?? []).length > 0 ? (
-                    (child.logs ?? []).map((line, index) => (
-                      <div key={index} className="task-acp-log-line">
-                        {line}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="task-acp-log-line muted">{t('log.empty')}</div>
-                  )}
-                </div>
-              </section>
+              <ChildAcpCard
+                key={child.id}
+                child={child}
+                displayStatus={taskChildStatus(task, child, status)}
+              />
             ))}
 
             {subagents.length === 0 ? (

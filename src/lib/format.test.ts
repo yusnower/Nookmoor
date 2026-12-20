@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   formatDuration,
   formatFileSize,
+  formatFullDateTime,
   formatTokens,
   makeTitle,
   newId,
@@ -54,6 +55,15 @@ describe('format helpers', () => {
     expect(formatTokens({ totalTokens: 1_500_000 })).toBe('1.5M tokens');
     expect(formatTokens(null)).toBeNull();
     expect(formatTokens({})).toBeNull();
+  });
+
+  it('formats a full local date and time including year and seconds', () => {
+    const iso = new Date(2026, 11, 19, 14, 5, 9).toISOString();
+    const full = formatFullDateTime(iso);
+    expect(full).toContain('2026');
+    expect(full).toContain('14:05:09');
+    expect(formatFullDateTime('invalid')).toBe('—');
+    expect(formatFullDateTime(undefined)).toBe('—');
   });
 
   it('formats file sizes and truncates text', () => {

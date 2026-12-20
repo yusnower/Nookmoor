@@ -1,4 +1,4 @@
-import { formatNumber, formatPercent, useI18n } from '../../lib/i18n';
+import { formatNumber, useI18n } from '../../lib/i18n';
 import { useEffect, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -19,12 +19,16 @@ import { streamStore, type StreamState } from '../../lib/streamStore';
 import { uiActions } from '../../lib/uiStore';
 import { cn, formatRelativeTime, projectNameFromPath } from '../../lib/format';
 import {
-  formatQuotaAmount,
-  meterPercent,
+  formatQuotaRemainingAmount,
+  formatQuotaReset,
+  formatRemainingPercent,
+  meterRemainingPercent,
   quotaMeterLabel,
+  quotaMeterTone,
   quotaWindowLabel,
 } from '../../lib/usage';
 import { isQuotaStale } from '../../lib/useQuotaRefresh';
+import { useTicker } from '../../lib/useTicker';
 import { BotAvatar } from '../BotAvatar';
 import { BrandMark } from '../BrandMark';
 
@@ -97,6 +101,7 @@ export function Sidebar({ data }: SidebarProps) {
   const setAppData = useSetAppData();
   const [quotaOpen, setQuotaOpen] = useState(false);
   const [quotaRefreshing, setQuotaRefreshing] = useState<Record<string, boolean>>({});
+  const quotaNow = useTicker(quotaOpen, 30_000);
   const currentTab = new URLSearchParams(searchStr).get('tab') === 'tasks' ? 'tasks' : 'chat';
 
   useEffect(() => {
@@ -297,24 +302,64 @@ export function Sidebar({ data }: SidebarProps) {
                                 <span className="side-quota-pool">{pool.label}</span>
                               ) : null}
                               {pool.meters.map((meter) => {
-                                const percent = meterPercent(meter);
-                                const label =
-                                  percent != null
-                                    ? `${quotaWindowLabel(meter)} ${formatPercent(percent)}`
-                                    : formatQuotaAmount(meter) ?? quotaMeterLabel(meter);
-                                const tone =
-                                  meter.status === 'exceeded' || pool.state === 'exhausted' || (percent ?? 0) >= 100
-                                    ? 'exceeded'
-                                    : meter.status === 'warning' || (percent ?? 0) >= 80
-                                      ? 'warning'
-                                      : 'ok';
+                                const remaining = meterRemainingPercent(meter);
+                                const tone = quotaMeterTone(meter, pool.state, remaining, quotaNow);
+                                const reset = formatQuotaReset(meter.resetsAt ?? undefined, quotaNow);
+                                const windowLabel = quotaWindowLabel(meter);
+                                const attribution = [pool.label, quotaMeterLabel(meter)]
+                                  .filter(Boolean)
+                                  .join(' · ');
+                                if (remaining === null) {
+                                  const amount = formatQuotaRemainingAmount(meter) ?? quotaMeterLabel(meter);
+                                  return (
+                                    <span
+                                      key={meter.meterId}
+                                      className={cn('side-quota-meter', 'is-amount', tone)}
+                                      data-testid="sidebar-quota-meter"
+                                      data-meter-id={meter.meterId}
+                                      data-profile-id={profile.id}
+                                      data-tone={tone}
+                                      title={`${attribution} · ${amount}${reset.full ? ` · ${reset.full}` : ''}`}
+                                    >
+                                      <span className="side-quota-window">{windowLabel}</span>
+                                      <span className="side-quota-remaining">{amount}</span>
+                                      <span className="side-quota-reset">{reset.compact ?? ''}</span>
+                                    </span>
+                                  );
+                                }
+                                const remainingPercent = formatRemainingPercent(remaining);
+                                const remainingText = t('quota.remaining', {
+                                  amount: remainingPercent,
+                                  unit: '',
+                                });
+                                const title = [
+                                  t('quota.remainingAria', {
+                                    label: attribution,
+                                    percent: remainingPercent,
+                                  }),
+                                  reset.full,
+                                  tone === 'exceeded' ? t('quota.reached') : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ');
                                 return (
                                   <span
                                     key={meter.meterId}
                                     className={cn('side-quota-meter', tone)}
-                                    title={`${quotaMeterLabel(meter)}${percent != null ? t('nav.used', { percent: Math.round(percent) }) : ''}`}
+                                    data-testid="sidebar-quota-meter"
+                                    data-meter-id={meter.meterId}
+                                    data-profile-id={profile.id}
+                                    data-tone={tone}
+                                    role="group"
+                                    aria-label={title}
+                                    title={title}
                                   >
-                                    {label}
+                                    <span className="side-quota-window">{windowLabel}</span>
+                                    <span className="side-quota-meter-track" aria-hidden="true">
+                                      <i style={{ width: `${remaining}%` }} />
+                                    </span>
+                                    <span className="side-quota-remaining">{remainingText}</span>
+                                    <span className="side-quota-reset">{reset.compact ?? ''}</span>
                                   </span>
                                 );
                               })}

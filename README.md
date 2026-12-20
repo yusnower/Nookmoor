@@ -20,7 +20,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [the local preview](http://127.0.0.1:1420). Select **Forge**, open **Task board** and type a request. Press **⌘/Ctrl + Enter** to dispatch it. Open the card to send a follow-up or inspect the activity log. When the result looks right, choose **Confirm completion**.
+Open [the local preview](http://127.0.0.1:1420). Select **Forge**, open **Task board** and type a request. Press **Enter** (or **⌘/Ctrl + Enter**) to dispatch it. Open the card to send a follow-up or inspect the activity log. When the result looks right, choose **Complete**.
 
 The preview stores changes in browser local storage. Use sample credentials only. All screenshots here come from this preview.
 
@@ -41,8 +41,8 @@ pnpm desktop:dev
 On first launch, Nookmoor creates three example projects under `~/Nookmoor/`. Open **Settings → Models & agents** to configure an agent. OpenCode uses `opencode acp` by default. The bundled Codex adapter needs Node.js and the local `codex` CLI. Other presets include Claude Code, Gemini CLI, Kimi Code, MiniMax Code and Antigravity.
 
 - **Project bots** keep a working directory and instructions for each project.
-- **Task cards** show a result preview, elapsed time, creation time and subagent counts. Stop a running task next to its status. Click the card or focus it and press Enter or Space for the full result, activity log and follow-ups.
-- **Chat** supports attachments, Markdown, model selection and interactive permission requests. When composing text with an input method, Enter confirms the candidate. Otherwise Enter inserts a new line and ⌘/Ctrl + Enter sends.
+- **Task cards** show a result preview, current stage, agent, elapsed time and creation time (hover or focus the relative time for the full local datetime). The footer segmented action opens confirmed stop, retry, append-message and complete actions; menus and tooltips are keyboard accessible. Click the card or focus it and press Enter or Space for the full result, activity log and follow-ups.
+- **Chat** supports attachments, Markdown, model selection and interactive permission requests. When composing text with an input method, Enter confirms the candidate. Otherwise Enter sends, Shift+Enter inserts a new line and ⌘/Ctrl + Enter also sends.
 - **Usage** shows available provider quotas and local token counts. Set a concurrency limit for each agent.
 
 ![Agent, model and reasoning options in the browser preview](docs/screenshots/model-picker.png)

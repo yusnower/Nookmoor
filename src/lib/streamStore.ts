@@ -15,6 +15,8 @@ export interface StreamDraft {
   target: AcpTarget;
   running: boolean;
   cancelling: boolean;
+  /** Local identity preserved from prime through the first turn_started of the same turn. */
+  turnToken: string;
   messageId?: string;
   startedAt: number;
   assistantText: string;
@@ -36,6 +38,13 @@ export interface StreamState {
 }
 
 export const streamStore = new Store<StreamState>({ drafts: {} });
+
+let turnTokenSeq = 0;
+
+function newTurnToken(): string {
+  turnTokenSeq += 1;
+  return `turn-${Date.now().toString(36)}-${turnTokenSeq}`;
+}
 
 export function streamKey(target: AcpTarget): string {
   return `${target.kind}:${target.id}`;
@@ -82,11 +91,14 @@ export function applyStreamEvent(event: AcpEvent): void {
 
     switch (event.type) {
       case 'turn_started': {
+        // A locally primed/queued draft and the first turn_started belong to the same turn.
+        const primed = existing?.running && !existing.messageId;
         const draft: StreamDraft = {
           key,
           target: event.target,
           running: true,
-          cancelling: false,
+          cancelling: primed ? existing.cancelling : false,
+          turnToken: primed ? existing.turnToken : newTurnToken(),
           messageId: event.messageId,
           startedAt: new Date(event.startedAt).getTime() || now,
           assistantText: '',
@@ -234,6 +246,7 @@ function emptyDraft(key: string, target: AcpTarget): StreamDraft {
     target,
     running: true,
     cancelling: false,
+    turnToken: newTurnToken(),
     startedAt: Date.now(),
     assistantText: '',
     reasoning: '',
@@ -265,12 +278,32 @@ export function primeDraft(target: AcpTarget, messageId?: string, agentName?: st
   }));
 }
 
+/** Prime only when no live draft (e.g. an early turn_started) already exists for the target. */
+export function primeDraftIfIdle(
+  target: AcpTarget,
+  messageId?: string,
+  agentName?: string | null,
+): void {
+  if (streamStore.state.drafts[streamKey(target)]) return;
+  primeDraft(target, messageId, agentName);
+}
+
 export function markDraftCancelling(target: AcpTarget): void {
   const key = streamKey(target);
   streamStore.setState((state) => {
     const draft = state.drafts[key];
     if (!draft) return state;
     return { drafts: { ...state.drafts, [key]: { ...draft, cancelling: true } } };
+  });
+}
+
+export function clearDraftCancelling(target: AcpTarget, turnToken?: string): void {
+  const key = streamKey(target);
+  streamStore.setState((state) => {
+    const draft = state.drafts[key];
+    if (!draft || !draft.cancelling) return state;
+    if (turnToken && draft.turnToken !== turnToken) return state;
+    return { drafts: { ...state.drafts, [key]: { ...draft, cancelling: false } } };
   });
 }
 
@@ -288,9 +321,9 @@ export function clearDraft(target: AcpTarget, messageId?: string | null): void {
   streamStore.setState((state) => {
     const draft = state.drafts[key];
     if (!draft) return state;
-    // A queued follow-up turn may already have started a new draft before the previous
+    // A queued follow-up turn may already have started or been primed before the previous
     // turn's snapshot refresh finishes; never clear that newer draft.
-    if (messageId && draft.messageId && draft.messageId !== messageId) return state;
+    if (messageId && draft.messageId !== messageId) return state;
     const drafts = { ...state.drafts };
     delete drafts[key];
     return { drafts };

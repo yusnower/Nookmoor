@@ -28,6 +28,7 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const bindTextarea = useImeEnter(textareaRef);
   const pendingSelectionRef = useRef<{ start: number; end: number } | null>(null);
+  const sendingRef = useRef(false);
 
   useLayoutEffect(() => {
     const el = textareaRef.current;
@@ -68,7 +69,8 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
   const canSend = prompt.trim().length > 0 && !!profileId && !sending;
 
   const submit = async () => {
-    if (!canSend) return;
+    if (!canSend || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     try {
       const overrides = picker.configOverrides;
@@ -78,6 +80,7 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
         textareaRef.current?.focus();
       }
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -90,18 +93,20 @@ export function TaskComposer({ bot, profiles, profileQuotas, onSubmit }: TaskCom
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-          if (e.metaKey || e.ctrlKey) {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+          // Enter (or mod+Enter) dispatches; Shift+Enter inserts a newline or continues Markdown lists.
+          if (e.shiftKey && !e.metaKey && !e.ctrlKey) {
+            const el = e.currentTarget;
+            const next = continueMarkdown(prompt, el.selectionStart ?? prompt.length, el.selectionEnd ?? prompt.length);
+            if (!next) return;
             e.preventDefault();
-            void submit();
+            pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd };
+            setPrompt(next.value);
             return;
           }
-          const el = e.currentTarget;
-          const next = continueMarkdown(prompt, el.selectionStart ?? prompt.length, el.selectionEnd ?? prompt.length);
-          if (!next) return;
           e.preventDefault();
-          pendingSelectionRef.current = { start: next.selectionStart, end: next.selectionEnd };
-          setPrompt(next.value);
+          if (e.repeat) return;
+          void submit();
         }}
         placeholder={t('task.placeholder', { name: bot.name })}
         rows={1}

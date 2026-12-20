@@ -49,6 +49,7 @@ interface ParametersByMessage {
   'common.deletedNamed': 'name';
   'bot.projectFolder': 'path';
   'task.deleteWarning': 'title';
+  'task.stopWarning': 'title';
   'task.first': 'name';
   'task.firstHint': 'name';
   'task.spawned': 'count';
@@ -69,6 +70,7 @@ interface ParametersByMessage {
   'picker.effortFor': 'name';
   'picker.use': 'name';
   'quota.used': 'label' | 'percent';
+  'quota.remainingAria': 'label' | 'percent';
   'nav.used': 'percent';
   'model.added': 'name';
   'model.proxyHint': 'variables';

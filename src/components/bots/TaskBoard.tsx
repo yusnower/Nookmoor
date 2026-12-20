@@ -1,6 +1,6 @@
 import { discardInput } from '../../lib/useComposerInput';
 import { formatNumber, useI18n, errorMessage } from '../../lib/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSelector } from '@tanstack/react-store';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconShieldCheck, IconSparkles } from '@tabler/icons-react';
@@ -8,17 +8,27 @@ import type { AppData, Bot, Task } from '../../types';
 import { bridge } from '../../lib/bridge';
 import { pickProfile, useSetAppData } from '../../lib/appData';
 import { TASK_FILTERS, taskMatchesFilter, type TaskFilterKey } from '../../lib/taskFilters';
-import { clearDraft, markDraftCancelling, primeDraft, streamKey, streamStore } from '../../lib/streamStore';
+import {
+  clearDraft,
+  clearDraftCancelling,
+  markDraftCancelling,
+  primeDraftIfIdle,
+  streamKey,
+  streamStore,
+} from '../../lib/streamStore';
+import { activeTaskTurnToken } from '../../lib/taskAcp';
 import { uiActions } from '../../lib/uiStore';
 import { cn, truncate } from '../../lib/format';
 import { TaskComposer } from './TaskComposer';
-import { TaskCard, effectiveTaskStatus } from './TaskCard';
+import { TaskCard, effectiveTaskStatus, isActiveTaskStatus } from './TaskCard';
 
 export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
   const { t } = useI18n();
   const setAppData = useSetAppData();
   const drafts = useSelector(streamStore, (s) => s.drafts);
   const [filter, setFilter] = useState<TaskFilterKey>('unfinished');
+  const latestState = useRef({ data, drafts });
+  latestState.current = { data, drafts };
   const profiles = data.profiles.filter((p) => p.enabled);
 
   const botTasks = useMemo(
@@ -67,8 +77,8 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
       const created = next.tasks.find((t) => !before.has(t.id));
       if (created) {
         const target = { kind: 'task' as const, id: created.id };
-        clearDraft(target);
-        primeDraft(target, undefined, pickProfile(next, modelId)?.name ?? null);
+        // turn_started may arrive before createTask resolves on the desktop runtime.
+        primeDraftIfIdle(target, undefined, pickProfile(next, modelId)?.name ?? null);
         if (next.settings.autoOpenTaskDetail) uiActions.openTaskDrawer(created.id);
       }
       setFilter('unfinished');
@@ -89,7 +99,8 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
     try {
       const next = await bridge.retryTask(task.id);
       setAppData(next);
-      primeDraft(target, undefined, pickProfile(next, task.modelId)?.name ?? null);
+      // Keep an early real draft (with messageId) instead of overwriting it with a local prime.
+      primeDraftIfIdle(target, undefined, pickProfile(next, task.modelId)?.name ?? null);
       setFilter('unfinished');
     } catch (error) {
       notifications.show({
@@ -134,14 +145,46 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
     });
   };
 
-  const handleCancel = async (task: Task) => {
+  const handleCancel = async (task: Task, expectedTurnToken?: string) => {
     const target = { kind: 'task' as const, id: task.id };
+    const draft = latestState.current.drafts[streamKey(target)];
+    if (draft?.cancelling) return;
+    if (expectedTurnToken && draft && draft.turnToken !== expectedTurnToken) return;
+    const cancelToken = draft?.turnToken;
     markDraftCancelling(target);
     try {
       await bridge.cancelTarget(target);
     } catch (error) {
+      clearDraftCancelling(target, cancelToken);
       notifications.show({ title: t('task.stopFailed'), message: errorMessage(error), color: 'red' });
     }
+  };
+
+  const handleStopRequest = (task: Task) => {
+    const target = { kind: 'task' as const, id: task.id };
+    const snapshot = latestState.current;
+    const currentTask = snapshot.data.tasks.find((item) => item.id === task.id) ?? task;
+    const draft = snapshot.drafts[streamKey(target)];
+    if (!isActiveTaskStatus(effectiveTaskStatus(currentTask, draft)) || draft?.cancelling) return;
+    const token = activeTaskTurnToken(currentTask, draft);
+    const taskTitle = truncate(currentTask.title, 32);
+    uiActions.confirm({
+      title: () => t('task.stopQuestion'),
+      message: () => t('task.stopWarning', { title: taskTitle }),
+      confirmLabel: () => t('task.stop'),
+      tone: 'danger',
+      onConfirm: async () => {
+        const latest = latestState.current;
+        const latestTask = latest.data.tasks.find((item) => item.id === task.id);
+        if (!latestTask) return;
+        const latestDraft = latest.drafts[streamKey(target)];
+        if (!isActiveTaskStatus(effectiveTaskStatus(latestTask, latestDraft))) return;
+        // The turn may have finished and a newer turn may have started while the dialog was open.
+        if (activeTaskTurnToken(latestTask, latestDraft) !== token) return;
+        if (latestDraft?.cancelling) return;
+        await handleCancel(latestTask, latestDraft?.turnToken);
+      },
+    });
   };
 
   return (
@@ -230,7 +273,7 @@ export function TaskBoard({ bot, data }: { bot: Bot; data: AppData }) {
                 onRetry={() => void handleRetry(task)}
                 onComplete={(item) => void handleComplete(item)}
                 onDelete={handleDelete}
-                onCancel={(t) => void handleCancel(t)}
+                onRequestStop={handleStopRequest}
                 onAnswerPermission={(requestId, optionId) =>
                   bridge.answerPermission({ kind: 'task', id: task.id }, requestId, optionId)
                 }

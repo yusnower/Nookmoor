@@ -45,7 +45,13 @@ export function ConfirmDialog() {
         <h3>{confirm.title()}</h3>
         <p>{confirm.message()}</p>
         <div className="confirm-actions">
-          <button type="button" className="btn btn-soft" onClick={() => uiActions.closeConfirm()} disabled={busy}>
+          <button
+            type="button"
+            className="btn btn-soft"
+            onClick={() => uiActions.closeConfirm()}
+            disabled={busy}
+            data-testid="confirm-cancel"
+          >
             {confirm.cancelLabel?.() ?? t('common.cancel')}
           </button>
           <button

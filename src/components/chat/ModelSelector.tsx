@@ -1,4 +1,5 @@
-import { formatPercent, useI18n, profileDescription, previewDescription } from '../../lib/i18n';
+import { useI18n, profileDescription, previewDescription } from '../../lib/i18n';
+import { useState } from 'react';
 import { Menu } from '@mantine/core';
 import {
   IconCheck,
@@ -18,7 +19,17 @@ import {
   weightOptionLabel,
 } from '../../lib/sessionMeta';
 import { cn } from '../../lib/format';
-import { flattenQuotaMeters, meterPercent, quotaMeterLabel, quotaWindowLabel } from '../../lib/usage';
+import {
+  flattenQuotaMeters,
+  formatQuotaReset,
+  formatRemainingPercent,
+  meterPercent,
+  meterRemainingPercent,
+  quotaMeterLabel,
+  quotaMeterTone,
+  quotaWindowLabel,
+} from '../../lib/usage';
+import { useTicker } from '../../lib/useTicker';
 
 function shortenModelLabel(agentName: string, modelName: string | null): string | null {
   if (!modelName) return null;
@@ -66,6 +77,15 @@ export function ModelSelector({
   onPrepare,
 }: ModelSelectorProps) {
   const { t } = useI18n();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const hasQuota = profiles.some((profile) => {
+    const quota = profileQuotas?.[profile.id];
+    return (
+      !!quota &&
+      flattenQuotaMeters(quota.pools).some(({ meter }) => meterRemainingPercent(meter) !== null)
+    );
+  });
+  const now = useTicker(menuOpen && hasQuota, 30_000);
   const selected = profiles.find((p) => p.id === profileId) ?? profiles[0];
   if (!selected) {
     return (
@@ -97,6 +117,8 @@ export function ModelSelector({
       position="top-end"
       offset={8}
       withinPortal
+      opened={menuOpen}
+      onChange={setMenuOpen}
       transitionProps={{ transition: 'pop', duration: 120 }}
       disabled={disabled}
     >
@@ -135,7 +157,13 @@ export function ModelSelector({
           const checkedWeightId = isSelected ? currentWeightId : weights?.current ?? null;
           const quotaMeters = profileQuotas?.[profile.id]
             ? flattenQuotaMeters(profileQuotas[profile.id].pools)
-                .filter(({ meter }) => meterPercent(meter) !== null)
+                .map(({ pool, meter }) => {
+                  const used = meterPercent(meter);
+                  return { pool, meter, used, remaining: meterRemainingPercent(meter, used) };
+                })
+                .filter((entry): entry is typeof entry & { used: number; remaining: number } =>
+                  entry.used !== null && entry.remaining !== null,
+                )
                 .slice(0, 2)
             : [];
           return (
@@ -170,22 +198,23 @@ export function ModelSelector({
                   <>
                     <Menu.Label className="session-menu-label">{profile.name} {t('picker.quota')}</Menu.Label>
                     <div className="model-quota-strip" data-testid="model-quota-strip">
-                      {quotaMeters.map(({ pool, meter }) => {
-                        const percent = meterPercent(meter);
-                        const tone =
-                          meter.status === 'exceeded' || pool.state === 'exhausted'
-                            ? 'exceeded'
-                            : meter.status === 'warning'
-                              ? 'warning'
-                              : 'ok';
+                      {quotaMeters.map(({ pool, meter, remaining }) => {
+                        const tone = quotaMeterTone(meter, pool.state, remaining, now);
+                        const reset = formatQuotaReset(meter.resetsAt ?? undefined, now);
+                        const remainingText = t('quota.remaining', {
+                          amount: formatRemainingPercent(remaining),
+                          unit: '',
+                        });
+                        const attribution = [pool.label, quotaMeterLabel(meter)]
+                          .filter(Boolean)
+                          .join(' · ');
                         return (
                           <span
                             key={`${pool.poolId}-${meter.meterId}`}
                             className={cn('model-quota-item', tone)}
-                            title={`${quotaMeterLabel(meter)}${percent != null ? ` · ${formatPercent(percent, 1)}` : ''}`}
+                            title={`${attribution} · ${remainingText}${reset.full ? ` · ${reset.full}` : ''}`}
                           >
-                            {quotaWindowLabel(meter)}
-                            {percent != null ? ` ${formatPercent(percent)}` : ''}
+                            {quotaWindowLabel(meter)} {remainingText}
                           </span>
                         );
                       })}

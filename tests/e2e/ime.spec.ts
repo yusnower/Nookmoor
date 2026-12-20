@@ -6,6 +6,7 @@ async function checkIme(input: Locator) {
   // Model the IME lifecycle separately to cover missing isComposing flags.
   await input.dispatchEvent('compositionstart', { data: '' });
   await input.press('Enter');
+  await input.press('Shift+Enter');
   await input.press('Control+Enter');
   await input.press('Meta+Enter');
   await expect(input).toHaveValue('1. 中文');
@@ -23,12 +24,12 @@ async function checkIme(input: Locator) {
   });
   expect(webkit).toEqual({ key: true, edit: true });
   await expect(input).toHaveValue('1. 中文');
-  await input.press('Enter');
+  await input.press('Shift+Enter');
   await expect(input).toHaveValue('1. 中文\n2. ');
   await input.fill('日本語');
   await input.dispatchEvent('compositionstart');
   await input.blur();
-  await input.press('Enter');
+  await input.press('Shift+Enter');
   await expect(input).toHaveValue('日本語\n');
 }
 
@@ -48,9 +49,29 @@ test('IME confirmation does not send, continue Markdown or insert a newline in a
   await expect(page.locator('.task-drawer')).toBeHidden();
   await page.goto('/#/chat');
   await checkIme(page.getByTestId('landing-composer-input'));
+  await page.getByTestId('landing-composer-input').fill('确认输入法候选后再发送');
   await page.getByTestId('landing-composer-input').press('Control+Enter');
   await expect(page.getByTestId('chat-conversation')).toBeVisible();
   await expect(page.getByTestId('user-message')).toHaveCount(1);
+});
+
+test('real Enter sends after composition ends while Shift+Enter inserts a newline', async ({ page }) => {
+  await page.goto('/#/bots/bot_forge?tab=chat');
+  const input = page.getByTestId('bot-composer-input');
+  await input.fill('第一行');
+  await input.dispatchEvent('compositionstart', { data: '' });
+  await input.dispatchEvent('compositionend', { data: '行' });
+  await input.dispatchEvent('keyup', { key: 'Enter' });
+  await input.press('Shift+Enter');
+  await expect(input).toHaveValue('第一行\n');
+  await page.keyboard.type('第二行');
+  await expect(input).toHaveValue('第一行\n第二行');
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+  await expect(page.getByTestId('user-message')).toHaveCount(1);
+  const message = page.getByTestId('user-message').last();
+  await expect(message).toContainText('第一行');
+  await expect(message).toContainText('第二行');
 });
 
 test('modal textareas keep native editing and ignore the IME confirmation break', async ({ page }) => {

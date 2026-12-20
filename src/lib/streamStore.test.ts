@@ -4,9 +4,11 @@ import {
   applyStreamEvent,
   clearAllDrafts,
   clearDraft,
+  clearDraftCancelling,
   markDraftCancelling,
   mergeStep,
   primeDraft,
+  primeDraftIfIdle,
   streamKey,
   streamStore,
 } from './streamStore';
@@ -132,6 +134,9 @@ describe('streamStore', () => {
     expect(draft().agentName).toBe('OpenCode');
     markDraftCancelling(target);
     expect(draft().cancelling).toBe(true);
+    clearDraftCancelling(target);
+    expect(draft().cancelling).toBe(false);
+    markDraftCancelling(target);
     clearDraft(target);
     expect(draft()).toBeUndefined();
   });
@@ -143,6 +148,66 @@ describe('streamStore', () => {
     expect(draft()?.messageId).toBe('turn-2');
     clearDraft(target, 'turn-2');
     expect(draft()).toBeUndefined();
+  });
+
+  it('does not overwrite an early live draft when priming after the request resolves', () => {
+    applyStreamEvent({
+      target,
+      type: 'turn_started',
+      messageId: 'early-turn',
+      startedAt: new Date().toISOString(),
+    });
+    applyStreamEvent({ target, type: 'message_delta', text: '已开始的回复' });
+    const liveToken = draft().turnToken;
+    primeDraftIfIdle(target, undefined, 'OpenCode');
+    expect(draft().messageId).toBe('early-turn');
+    expect(draft().assistantText).toBe('已开始的回复');
+    expect(draft().turnToken).toBe(liveToken);
+    clearDraft(target, 'early-turn');
+    expect(draft()).toBeUndefined();
+  });
+
+  it('keeps a local turn token through the first turn_started and rotates it on the next turn', () => {
+    primeDraft(target, undefined, 'OpenCode');
+    const primedToken = draft().turnToken;
+    applyStreamEvent({
+      target,
+      type: 'turn_started',
+      messageId: 'turn-1',
+      startedAt: new Date().toISOString(),
+    });
+    expect(draft().turnToken).toBe(primedToken);
+    expect(draft().messageId).toBe('turn-1');
+
+    applyStreamEvent({
+      target,
+      type: 'turn_started',
+      messageId: 'turn-2',
+      startedAt: new Date().toISOString(),
+    });
+    expect(draft().turnToken).not.toBe(primedToken);
+    expect(draft().messageId).toBe('turn-2');
+  });
+
+  it('never clears a primed newer draft with an older turn_finished message id', () => {
+    applyStreamEvent({ target, type: 'turn_started', messageId: 'turn-1', startedAt: new Date().toISOString() });
+    const primed = streamStore.state.drafts[key];
+    expect(primed.messageId).toBe('turn-1');
+    clearDraft(target, 'turn-1');
+    primeDraft(target, undefined, 'OpenCode');
+    const primedToken = draft().turnToken;
+    clearDraft(target, 'turn-1');
+    expect(draft()?.turnToken).toBe(primedToken);
+  });
+
+  it('only clears cancelling for the matching turn token', () => {
+    primeDraft(target, undefined, 'OpenCode');
+    const token = draft().turnToken;
+    markDraftCancelling(target);
+    clearDraftCancelling(target, 'different-turn-token');
+    expect(draft().cancelling).toBe(true);
+    clearDraftCancelling(target, token);
+    expect(draft().cancelling).toBe(false);
   });
 
   it('tracks child ACP snapshots in the active draft and resets them per turn', () => {

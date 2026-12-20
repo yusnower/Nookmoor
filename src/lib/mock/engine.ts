@@ -227,6 +227,8 @@ class MockEngine implements Bridge {
   private data: AppData;
   private listeners = new Set<Listener>();
   private active = new Map<string, ActiveRun>();
+  /** Tasks scheduled or waiting for a concurrency slot before their first live turn exists. */
+  private pendingTasks = new Set<string>();
   private profileRunning = new Map<string, number>();
   private profileWaiters = new Map<string, Array<() => void>>();
   private pendingQueuedCancel = new Set<string>();
@@ -354,7 +356,7 @@ class MockEngine implements Bridge {
     const now = nowIso();
     let changed = false;
     for (const task of this.data.tasks) {
-      const active = this.active.has(`task:${task.id}`);
+      const active = this.active.has(`task:${task.id}`) || this.pendingTasks.has(task.id);
       if (!active && (task.status === 'queued' || task.status === 'running' || task.status === 'waiting_approval')) {
         task.status = 'error';
         task.error = '执行被中断：应用在任务完成前被关闭。项目文件可能未发生改动，可以直接重新执行。';
@@ -772,6 +774,7 @@ class MockEngine implements Bridge {
     const data = this.snapshot();
     const taskId = task.id;
     const initialTitle = task.title;
+    this.pendingTasks.add(taskId);
     setTimeout(() => void this.runTask(taskId), 15);
     // Simulate AI-generated task titles in the browser preview.
     setTimeout(() => {
@@ -836,6 +839,7 @@ class MockEngine implements Bridge {
       activeRun.followups.push({ kind: 'task', text, attachments });
       return data;
     }
+    this.pendingTasks.add(taskId);
     setTimeout(() => void this.runTask(taskId), 15);
     return data;
   }
@@ -1198,6 +1202,7 @@ class MockEngine implements Bridge {
       } else if (next.kind === 'bot_chat') {
         void this.runBotChatTurn(target, next.botId, next.text, next.attachments, next.modelId);
       } else {
+        this.pendingTasks.add(target.id);
         void this.runTask(target.id, { text: next.text, attachments: next.attachments });
       }
     }, 25);
@@ -1232,7 +1237,10 @@ class MockEngine implements Bridge {
     followup?: { text: string; attachments: Attachment[] },
   ): Promise<void> {
     const task = this.data.tasks.find((t) => t.id === taskId);
-    if (!task || task.stopReason === 'manual') return;
+    if (!task || task.stopReason === 'manual') {
+      this.pendingTasks.delete(taskId);
+      return;
+    }
     const bot = this.data.bots.find((b) => b.id === task.botId);
     const profile = this.profileFor(task.modelId);
     const target: AcpTarget = { kind: 'task', id: taskId };
@@ -1342,6 +1350,7 @@ class MockEngine implements Bridge {
       const meta = { ...effectiveDemoMeta(profile.cachedMeta), agentName: profile.name, profileId: profile.id };
       await this.failTaskRun(taskId, target, run, meta, error);
     } finally {
+      this.pendingTasks.delete(taskId);
       this.releaseProfileSlot(profile.id);
     }
   }
