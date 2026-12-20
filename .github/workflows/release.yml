@@ -23,6 +23,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  MACOS_TEAM_ID: HZ49BJQD92
+  MACOS_SIGNING_IDENTITY: "Developer ID Application: Chengdu Yudouzi Network Technology Co., Ltd (HZ49BJQD92)"
+
 jobs:
   validate:
     name: Validate release trigger
@@ -74,9 +78,6 @@ jobs:
     if: ${{ !github.event.deleted && needs.validate.outputs.build == 'true' }}
     name: Package (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
-    env:
-      MACOS_TEAM_ID: HZ49BJQD92
-      MACOS_SIGNING_IDENTITY: "Developer ID Application: Chengdu Yudouzi Network Technology Co., Ltd (HZ49BJQD92)"
     strategy:
       fail-fast: false
       matrix:
@@ -166,7 +167,6 @@ jobs:
         working-directory: src-tauri/target/aarch64-apple-darwin/release/bundle/dmg
         env:
           IS_RELEASE: ${{ needs.validate.outputs.release }}
-          MACOS_TEAM_ID: HZ49BJQD92
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -222,7 +222,6 @@ jobs:
           DMG_PATH: ${{ steps.macos_dmg.outputs.path }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          MACOS_TEAM_ID: HZ49BJQD92
         run: |
           set -euo pipefail
           missing=0
@@ -274,8 +273,6 @@ jobs:
     # Only this job may create/update the GitHub Release and upload assets.
     permissions:
       contents: write
-    env:
-      MACOS_TEAM_ID: HZ49BJQD92
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -292,7 +289,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-          MACOS_TEAM_ID: HZ49BJQD92
         run: |
           set -euo pipefail
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
@@ -359,9 +355,47 @@ jobs:
             release_flags=(--prerelease --latest=false)
           fi
 
+          release_json() {
+            local raw
+            raw=$(gh release view "$TAG" --json isDraft,assets) || return 1
+            # Asset digests are present in current gh; fall back to the REST API
+            # if the runner's gh omits them from the assets JSON.
+            if jq -e '[.assets[] | select(.digest == null or .digest == "")] | length > 0' <<< "$raw" >/dev/null; then
+              raw=$(gh api "repos/$GH_REPO/releases/tags/$TAG" | jq '{isDraft: .draft, assets: [.assets[] | {name: .name, digest: .digest}]}') || return 1
+            fi
+            printf '%s\n' "$raw"
+          }
+
+          sha256_file() {
+            shasum -a 256 "$1" | awk '{print $1}'
+          }
+
+          validate_release_assets() {
+            local json="$1"
+            local asset name count expected actual
+            if ! jq -e '(.assets | length) == 4' <<< "$json" >/dev/null; then
+              echo "::error::Draft release $TAG must contain exactly the four verified assets; found $(jq '.assets | length' <<< "$json"). Refusing to publish."
+              return 1
+            fi
+            for asset in "${assets[@]}"; do
+              name="${asset##*/}"
+              count=$(jq -r --arg name "$name" '[.assets[] | select(.name == $name)] | length' <<< "$json")
+              if [[ "$count" != "1" ]]; then
+                echo "::error::Draft release $TAG asset set mismatch: expected exactly one $name (found $count). Refusing to publish."
+                return 1
+              fi
+              expected="sha256:$(shasum -a 256 "$asset" | awk '{print $1}')"
+              actual=$(jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest // empty' <<< "$json")
+              if [[ "$actual" != "$expected" ]]; then
+                echo "::error::Draft release $TAG asset $name SHA-256 mismatch (expected $expected, got ${actual:-<missing digest>}). Refusing to publish."
+                return 1
+              fi
+            done
+          }
+
           release_exists=false
           release=""
-          if release=$(gh release view "$TAG" --json isDraft,assets); then
+          if release=$(release_json); then
             release_exists=true
           fi
 
@@ -391,14 +425,10 @@ jobs:
             exit 0
           fi
 
-          # Draft retries discard the old draft so unverified assets can never
-          # be promoted to a public release.
-          if [[ "$release_exists" == true ]] && jq -e '.isDraft == true' <<< "$release" >/dev/null; then
-            echo "Deleting stale draft release $TAG before republishing verified assets."
-            gh release delete "$TAG" --yes
-            release_exists=false
-          fi
-
+          # Existing draft: keep its notes/body and every existing asset. Only
+          # allow it to proceed when all draft assets are a subset of this run's
+          # four verified artifacts and each SHA-256 digest matches; otherwise
+          # fail without deleting or overwriting anything.
           if [[ "$release_exists" == false ]]; then
             notes_file="docs/releases/$TAG.md"
             if [[ -f "$notes_file" ]]; then
@@ -407,16 +437,55 @@ jobs:
               notes_flags=(--generate-notes --notes 'macOS ARM64 DMG 使用 Developer ID Application 签名并已通过 Apple 公证与 Gatekeeper 验证；Windows x64 NSIS 安装包未签名；Linux x64 提供 AppImage 与 .deb。')
             fi
             gh release create "$TAG" --verify-tag --draft --title "Nookmoor $TAG" "${notes_flags[@]}"
-          fi
-
-          # Fresh draft: upload all four newly verified assets without overwrite.
-          gh release upload "$TAG" "${assets[@]}"
-          release=$(gh release view "$TAG" --json isDraft,assets)
-          for asset in "${assets[@]}"; do
-            name="${asset##*/}"
-            if ! jq -e --arg name "$name" 'any(.assets[]; .name == $name and (.size // 0) > 0)' <<< "$release" >/dev/null; then
-              echo "::error::Release $TAG is missing uploaded asset $name; leaving release as draft."
+            release=$(release_json)
+          else
+            if ! jq -e '.isDraft == true' <<< "$release" >/dev/null; then
+              echo "::error::Release $TAG is neither a draft nor a public release in a supported state; refusing to modify it."
               exit 1
             fi
+            if [[ "$(jq '.assets | length' <<< "$release")" -gt 0 ]]; then
+              while IFS= read -r existing_name; do
+                [[ -n "$existing_name" ]] || continue
+                matched=""
+                for asset in "${assets[@]}"; do
+                  if [[ "${asset##*/}" == "$existing_name" ]]; then
+                    matched="$asset"
+                    break
+                  fi
+                done
+                if [[ -z "$matched" ]]; then
+                  echo "::error::Existing draft release $TAG contains unexpected asset '$existing_name' that is not one of this run's four verified artifacts."
+                  echo "::error::Refusing to delete or overwrite draft assets. Inspect the draft release manually, remove the stale asset or recreate the draft, then re-run this tag workflow."
+                  exit 1
+                fi
+                expected_digest="sha256:$(sha256_file "$matched")"
+                actual_digest=$(jq -r --arg name "$existing_name" '.assets[] | select(.name == $name) | .digest // empty' <<< "$release")
+                if [[ "$actual_digest" != "$expected_digest" ]]; then
+                  echo "::error::Existing draft release $TAG asset '$existing_name' is not byte-identical to this run's verified artifact (expected $expected_digest, got ${actual_digest:-<missing digest>})."
+                  echo "::error::Refusing to delete or overwrite draft assets. Inspect the draft release manually, remove/recreate it, then re-run this tag workflow."
+                  exit 1
+                fi
+              done < <(jq -r '.assets[].name' <<< "$release")
+              echo "Existing draft assets are a verified subset of this run's four artifacts; only missing assets will be uploaded."
+            fi
+          fi
+
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              echo "Keeping verified existing draft asset: $name"
+            else
+              echo "Uploading verified asset: $name"
+              gh release upload "$TAG" "$asset"
+            fi
           done
+
+          # Final gate: the target must still be a draft containing *only* the
+          # four verified files with matching SHA-256 digests before promotion.
+          release=$(release_json)
+          if ! jq -e '.isDraft == true' <<< "$release" >/dev/null; then
+            echo "::error::Release $TAG is not a draft immediately before publishing; refusing to publish."
+            exit 1
+          fi
+          validate_release_assets "$release"
           gh release edit "$TAG" --draft=false "${release_flags[@]}"
