@@ -39,7 +39,7 @@
     "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@tauri-apps/cli": "2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "19.3.3",
