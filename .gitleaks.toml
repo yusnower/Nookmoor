@@ -1,0 +1,12 @@
+title = "Nookmoor Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic repeated test tokens used by local fixtures and MCP smoke tests"
+regexTarget = "line"
+regexes = [
+  '''0123456789abcdef0123456789abcdef''',
+  '''ffffffffffffffffffffffffffffffff''',
+]
