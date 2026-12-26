@@ -1,0 +1,7 @@
+.DS_Store
+.nsh/
+target/
+.tools/
+dist/
+test-results/
+screenshots/

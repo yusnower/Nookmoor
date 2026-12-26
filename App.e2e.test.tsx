@@ -1,0 +1,202 @@
+import { expect, open, test } from "nsh/test";
+import { installAgent, useFixtureForForge } from "./test-support";
+
+test("configures an offline agent and completes a real conversation", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await installAgent(app);
+  await app.press("New conversation");
+  await app.type("text:Ask a question or drop files here…", "hello");
+  await app.press("Send");
+  await app.waitUntil(
+    () => app.texts().some((text) => text.includes("今天想一起处理什么")),
+    { timeout: 15000 },
+  );
+  await app.waitUntil(() => app.enabled("ACP agents"), { timeout: 15000 });
+  await app.press("ACP agents");
+  await app.press("Nookmoor Demo 2.5 Pro");
+  await app.waitUntil(() => app.texts().some((text) => text.includes("2.5 Pro")));
+}, 45000);
+
+test("dispatches a task, resumes its session and accepts the result", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await installAgent(app);
+  await useFixtureForForge(app);
+  await app.press("Task board");
+  await app.type("text:Describe a task for Forge…", "修复一个简单问题");
+  await app.press("Assign task");
+  await app.waitFor("修复一个简单问题", { timeout: 15000 });
+  await app.waitFor("Complete", { timeout: 20000 });
+  await app.press("修复一个简单问题");
+  await app.waitFor("text:Continue with Forge…");
+  await app.type("text:Continue with Forge…", "hello");
+  await app.press("Send");
+  await app.waitUntil(
+    () => app.texts().some((text) => text.includes("今天想一起处理什么")),
+    { timeout: 15000 },
+  );
+  await app.keyboard.press("escape");
+  await app.waitFor("text:Continue with Forge…", { state: "gone" });
+  await app.waitFor("Complete", { timeout: 20000 });
+  await app.press("Complete");
+  await app.waitFor("Completed");
+}, 60000);
+
+test("suggests bots and project files after @ in the composer", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await app.waitFor("Forge");
+  const input = "text:Message Forge…";
+  await app.type(input, "@Atl");
+  await app.waitFor("id:mention-panel");
+  await app.waitUntil(() => !app.texts().some((t) => t.includes("Searching project files")), { timeout: 10000 });
+  await app.keyboard.press("enter");
+  await app.waitFor("id:mention-panel", { state: "gone" });
+  await app.wait(250);
+  expect(app.value("id:chat-input")).toContain("@Atlas ");
+  await app.clear("id:chat-input");
+
+  await app.press("New bot");
+  await app.waitFor("Bot name");
+  await app.type("text:e.g. Atlas", "Mention Bot");
+  await app.type(
+    "text:~/Projects/my-project or an absolute path",
+    new URL("./crates/core/fixtures", import.meta.url).pathname,
+  );
+  await app.press("Create bot");
+  await app.waitFor("Mention Bot");
+  await app.press("Mention Bot");
+  await app.waitFor("text:Message Mention Bot…");
+  const mentionInput = "text:Message Mention Bot…";
+  await app.type(mentionInput, "@acp");
+  await app.waitFor("id:mention-panel");
+  await app.waitUntil(() => !app.texts().some((t) => t.includes("Searching project files")), { timeout: 10000 });
+  await app.press("role:button[Open file: acp-demo-agent.mjs]");
+  await app.waitFor("acp-demo-agent.mjs");
+  await app.waitFor("id:mention-panel", { state: "gone" });
+}, 45000);
+
+test("suggests bots and project files from the task composer", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await app.waitFor("Forge");
+  await app.press("Task board");
+  await app.waitFor("text:Describe a task for Forge…");
+  const input = "text:Describe a task for Forge…";
+  await app.type(input, "@Atl");
+  await app.waitFor("id:mention-panel");
+  await app.waitUntil(() => !app.texts().some((t) => t.includes("Searching project files")), { timeout: 10000 });
+  await app.keyboard.press("enter");
+  await app.waitFor("id:mention-panel", { state: "gone" });
+  await app.wait(250);
+  expect(app.value("id:task-input")).toContain("@Atlas ");
+}, 45000);
+
+test("keeps a draft and previews pasted and dropped images", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await app.waitFor("Atlas");
+  await app.press("对比 Tauri 2 与 Electron 的取舍");
+  const input = "text:Continue the conversation…";
+  const image = new URL("./assets/macos/icon.png", import.meta.url).pathname;
+  await app.paste(input, { files: [image] });
+  await app.waitUntil(() => app.texts().some((text) => /^image-.*\.png$/.test(text)));
+  const pastedName = app.texts().find((text) => /^image-.*\.png$/.test(text));
+  expect(pastedName).toBeDefined();
+  await app.press(`Open file: ${pastedName}`);
+  await app.waitUntil(() => app.texts().filter((text) => text === pastedName).length >= 2);
+  await app.keyboard.press("escape");
+  await app.waitFor("role:dialog", { state: "gone" });
+  await app.dropFiles(input, [`file://${image}`]);
+  await app.waitFor("icon.png");
+  await app.press("Open file: icon.png");
+  await app.waitFor("Open with system app");
+  await app.keyboard.press("escape");
+  await app.waitFor("role:dialog", { state: "gone" });
+  await app.type(input, "");
+  await app.compose(input, "ni hao");
+  await app.compose(input, "");
+  await app.type(input, "保留这段草稿");
+  await app.press("Settings");
+  await app.press("Appearance");
+  await app.press("Language");
+  await app.waitFor("简体中文");
+  await app.press("简体中文");
+  await app.waitFor("跟随系统语言");
+  await app.press("语言");
+  await app.waitFor("English");
+  await app.press("English");
+  await app.press("对比 Tauri 2 与 Electron 的取舍");
+  expect(app.value("保留这段草稿")).toBe("保留这段草稿");
+  expect(app.texts().some((text) => text === "icon.png" || /^image-.*\.png$/.test(text))).toBe(true);
+}, 45000);
+
+test("switches the task board model from the composer", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await installAgent(app);
+  await useFixtureForForge(app);
+  await app.press("Task board");
+  await app.waitFor("id:task-model-trigger");
+  await app.press("id:task-model-trigger");
+  await app.waitFor("id:model-picker-panel");
+  await app.press("Nookmoor Demo 2.5 Pro");
+  await app.waitFor("id:model-picker-panel");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:model-picker-panel", { state: "gone" });
+  await app.waitUntil(() => app.texts().some((text) => text.includes("2.5 Pro")));
+  await app.press("Chat");
+  await app.waitFor("text:Message Forge…");
+  await app.press("Task board");
+  await app.waitFor("id:task-model-trigger");
+}, 45000);
+
+test("filters models, uses the effort slider and toggles fast mode", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await installAgent(app);
+  await app.press("New conversation");
+  await app.waitFor("text:Ask a question or drop files here…");
+  await app.press("ACP agents");
+  await app.waitFor("id:model-picker-panel");
+  await app.waitFor("id:model-picker-profile-quota-all", { timeout: 10000 });
+  const expandedQuota = app.texts("id:model-picker-profile-quota-all").join(" ");
+  expect(expandedQuota).toContain("5h");
+  expect(expandedQuota).toContain("Week");
+  expect(expandedQuota).toContain("58% left");
+  expect(expandedQuota).toContain("32% left");
+  await app.waitFor("Fast mode");
+  await app.press("id:model-picker-fast-toggle");
+  await app.type("id:model-picker-search", "mini");
+  await app.waitUntil(
+    () =>
+      app.texts().some((text) => text.includes("Nookmoor Demo Mini")) &&
+      !app.texts().some((text) => text.includes("Nookmoor Demo 2.5 Pro")),
+  );
+  await app.press("Nookmoor Demo Mini");
+  await app.waitFor("id:model-picker-panel");
+  await app.waitFor("id:model-fast-indicator");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:model-picker-panel", { state: "gone" });
+  await app.waitFor("id:model-fast-indicator");
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Demo Mini")));
+
+  await app.press("ACP agents");
+  await app.waitFor("id:model-picker-panel");
+  await app.waitFor("Fast mode");
+  expect(app.value("id:model-picker-search")).toBe("");
+  await app.press("role:button[高]");
+  await app.waitFor("id:model-picker-panel");
+  await app.keyboard.press("escape");
+  await app.waitFor("id:model-picker-panel", { state: "gone" });
+  await app.waitFor("id:model-fast-indicator");
+  await app.waitUntil(() => app.texts().some((text) => text === "高"));
+}, 45000);
+
+test("opens the current model quota details from the composer usage link", async () => {
+  const app = await open(".", { platform: "macos", width: 1320, height: 860 });
+  await installAgent(app);
+  await app.press("New conversation");
+  await app.waitFor("text:Ask a question or drop files here…");
+  await app.waitFor("id:chat-model-quota-bar", { timeout: 10000 });
+  await app.press("id:chat-model-quota");
+  await app.waitFor("id:chat-quota-panel");
+  await app.waitFor("id:model-picker-panel", { state: "gone" });
+  await app.waitUntil(() => app.texts().some((text) => text.includes("Fixture agent")));
+  await app.keyboard.press("escape");
+  await app.waitFor("id:chat-quota-panel", { state: "gone" });
+}, 45000);

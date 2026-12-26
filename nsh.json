@@ -1,0 +1,21 @@
+{
+  "name": "Nookmoor",
+  "id": "dev.nookmoor.desktop",
+  "version": "0.1.0",
+  "build": 1,
+  "icon": "assets/macos/icon.png",
+  "nsh": ">=0.11.0, <0.12.0",
+  "rust": ".",
+  "root": "App",
+  "theme": "theme.json",
+  "appearance": "system",
+  "window": {
+    "title": "Nookmoor",
+    "defaultSize": { "width": 1320, "height": 860 },
+    "minSize": { "width": 1040, "height": 700 }
+  },
+  "application": {
+    "quitMode": "explicit"
+  },
+  "locales": ["en", "zh-CN", "zh-TW", "ja", "ko", "de", "fr", "es", "pt-BR"]
+}
